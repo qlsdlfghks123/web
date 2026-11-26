@@ -106,23 +106,32 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 /* 폼과 결과는 진입 모션에서 크기를 바꾸지 않음 (축소 상태가 남아 오른쪽 끝이 어긋나는 것 방지) */
 .calc-hero [data-enter-media] { scale: none !important; transition: none !important; }
 .result-card__art { display: flex; flex: none; }
+/* 일러스트는 높이로 크기를 정합니다(이미지 파일은 투명 여백을 잘라 물체만 남김) */
 .slot {
+  --slot-h: 240px;
   flex: none;
-  aspect-ratio: 1 / 1;
+  height: var(--slot-h);
+  min-width: calc(var(--slot-h) * .9);     /* 이미지가 없을 때 자리표시 색 상자 크기 */
   border-radius: var(--r-md);
   background: #e6ebf7;                     /* 이미지 자리표시 색상 */
   overflow: hidden;
 }
-.slot img { width: 100%; height: 100%; object-fit: contain; }
+.slot img { display: block; width: auto; height: 100%; }
 .slot[hidden] { display: none; }
-.slot--hero { width: 200px; }              /* 계산 전: 빈 화면을 채우는 조금 큰 그림 */
-.slot--state { width: 112px; }             /* 계산 후: 숫자를 돕는 작은 그림 */
-/* 이미지가 들어오면 자리표시 색을 없애 투명 배경 그림이 카드 위에 바로 놓이게 합니다 */
-.slot:has(img:not([hidden])) { background: transparent; }
+.slot--hero { --slot-h: 240px; }           /* 계산 전: 빈 화면을 채우는 큰 그림 */
+.slot--state { --slot-h: 200px; }          /* 계산 후: 숫자 옆 보조 그림 */
+/* 이미지가 들어오면 자리표시 색과 최소 폭을 없애 투명 배경 그림이 카드 위에 바로 놓이게 합니다 */
+.slot:has(img:not([hidden])) { background: transparent; min-width: 0; }
 .result-card[data-state="empty"] .result-card__head { flex-direction: column-reverse; align-items: flex-start; }
-/* 계산 후: 일러스트는 오른쪽 위 모서리에 작게 두고 글 흐름에서 빼서 숫자가 위로 올라오게 */
-.result-card:not([data-state="empty"]) .result-card__art { position: absolute; top: var(--s-6); right: var(--s-6); }
-.result-card:not([data-state="empty"]) .result-card__status { max-width: calc(100% - 128px); }
+/* 계산 후: 일러스트는 오른쪽 위에 두고 글 흐름에서 빼서 숫자가 위로 올라오게.
+   그림과 겹치지 않도록 위쪽 글줄(상태, 큰 숫자, 달성 연도)은 오른쪽 220px을 비웁니다 */
+.result-card:not([data-state="empty"]) .result-card__art { position: absolute; top: var(--s-5); right: var(--s-6); }
+.result-card:not([data-state="empty"]) :is(.result-card__heading, .result-card__status, .result-card__years, .result-card__when) { max-width: calc(100% - 220px); }
+/* 1024~1279px: 결과 열이 좁아 그림을 조금 줄임 */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .slot--state { --slot-h: 150px; }
+  .result-card:not([data-state="empty"]) :is(.result-card__heading, .result-card__status, .result-card__years, .result-card__when) { max-width: calc(100% - 156px); }
+}
 
 .result-card__body { display: grid; gap: var(--s-2); align-content: start; }
 .result-card__status { margin: 0; font-size: 16px; font-weight: 500; color: var(--ink); }
@@ -447,8 +456,12 @@ main > .calc-hero { height: auto; min-height: 100vh; min-height: 100svh; overflo
   .method-stats { grid-template-columns: minmax(0, 1fr); }
   .calc-form .btn-row .btn { flex: 1 1 100%; }
   .result-card__inner { padding: var(--s-5); }
-  .slot--hero { width: 160px; }
-  .slot--state { width: 80px; }
+  .slot--hero { --slot-h: 180px; }
+  .slot--state { --slot-h: 96px; }
+  .result-card:not([data-state="empty"]) .result-card__art { right: var(--s-4); }
+  /* 휴대폰: 그림 옆에는 위 두 줄만 두고, 큰 숫자와 달성 연도는 전체 폭 사용 */
+  .result-card:not([data-state="empty"]) :is(.result-card__heading, .result-card__status) { max-width: calc(100% - 104px); }
+  .result-card:not([data-state="empty"]) :is(.result-card__years, .result-card__when) { max-width: none; }
   .result-statement__row dt { font-size: 14px; }
   .result-card__actions .btn { flex: 1 1 100%; }
   .table-frame { max-height: 60svh; }
