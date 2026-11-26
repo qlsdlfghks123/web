@@ -107,9 +107,9 @@
             </div>
 
             <div class="field field--money">
-              <label for="loanAmount">대출 가능 금액<span class="sr-only"> (만원 단위, 선택 항목)</span></label>
+              <label for="loanAmount">대출 가능 금액 <span class="field__tag">선택 · 가정값</span><span class="sr-only"> (만원 단위)</span></label>
               <div class="field__box"><input id="loanAmount" name="loanAmount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0" aria-describedby="loanAmount-hint loanAmount-err"><span class="field__suffix" aria-hidden="true">만원</span></div>
-              <p class="field__hint" id="loanAmount-hint" data-default="선택 항목입니다. 없으면 0">선택 항목입니다. 없으면 0</p>
+              <p class="field__hint" id="loanAmount-hint" data-default="실제 대출 승인과 무관한 가정값입니다">실제 대출 승인과 무관한 가정값입니다</p>
               <p class="field__error" id="loanAmount-err" hidden></p>
             </div>
 
@@ -139,7 +139,10 @@
         <div class="card result-card span-6 start-7" id="resultCard" data-state="empty" role="region" aria-labelledby="resultEyebrow" data-enter-media>
           <div class="result-card__inner">
             <div class="result-card__head">
-              <p class="result-card__eyebrow" id="resultEyebrow">계산 결과</p>
+              <div class="result-card__heading">
+                <p class="result-card__eyebrow" id="resultEyebrow">계산 결과</p>
+                <p class="result-card__freshness" id="resultFreshness" hidden></p>
+              </div>
               <div class="result-card__art">
                 <div class="slot slot--hero" data-state-art="empty">
                   <img src="images/hero-object.webp" width="640" height="640" alt="" fetchpriority="high" data-slot="hero-object">
@@ -162,6 +165,15 @@
               <p class="result-card__when" id="resultYear" hidden></p>
               <p class="result-card__text" id="resultText">현재 자산, 월 저축액, 목표 주택 가격을 넣고 계산하기를 누르세요.</p>
 
+              <div class="result-progress" id="resultProgress" hidden>
+                <div class="result-progress__row">
+                  <span class="result-progress__label">현재 달성률</span>
+                  <span class="result-progress__rate" id="progressRate"></span>
+                </div>
+                <div class="result-progress__bar" aria-hidden="true"><span class="result-progress__fill" id="progressFill"></span></div>
+                <p class="result-progress__gap" id="progressGap"></p>
+              </div>
+
               <div class="result-statement" id="resultFacts" hidden>
                 <p class="result-statement__caption" id="resultBasis"></p>
                 <dl class="result-statement__list">
@@ -171,6 +183,7 @@
                   <div class="result-statement__row result-statement__row--total"><dt>구매 가능 금액 <span class="result-statement__note">자산 + 대출</span></dt><dd id="factBudget"></dd></div>
                   <div class="result-statement__row result-statement__row--gap"><dt id="factGapLabel">여유 금액</dt><dd id="factGap"></dd></div>
                 </dl>
+                <p class="result-statement__foot">대출 가능 금액은 직접 입력한 가정값입니다. 실제 대출 승인이나 상환 가능성을 보장하지 않습니다.</p>
               </div>
             </div>
 
@@ -378,7 +391,7 @@
             <div class="stat"><p class="t-stat">12개월</p><p class="t-small muted">월 저축액을 1년치로 더하는 기준</p></div>
             <div class="stat"><p class="t-stat">3%</p><p class="t-small muted">연 주택 가격 상승률의 기본값</p></div>
           </div>
-          <p class="disclaimer"><strong>참고용 계산이며 투자, 금융 조언이 아닙니다.</strong> 세금, 취득 비용, 금리 변화는 반영하지 않습니다.</p>
+          <p class="disclaimer"><strong>참고용 계산이며 투자, 금융 조언이 아닙니다.</strong> 세금, 취득 비용, 금리 변화는 반영하지 않습니다. 대출 가능 금액은 사용자가 정한 가정값이며 실제 대출 승인이나 상환 가능성을 보장하지 않습니다.</p>
         </div>
       </div>
     </div>

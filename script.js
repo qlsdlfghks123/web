@@ -9,6 +9,7 @@
 const MAX_YEARS = 50;                          // 최대 계산 기간(년)
 const STORAGE_KEY = 'homeCalc.lastInput';      // localStorage 저장 키
 const BASE_YEAR = new Date().getFullYear();    // 계산 기준 연도(올해). 1년차 = 내년
+let lastCalcRaw = null;                        // 마지막으로 계산한 입력값(글자 그대로). 바뀌었는지 비교용
 
 // 입력 칸 정보: id, 오류 문구에 쓸 이름(을/은 조사 포함), 필수 여부
 const FIELDS = [
@@ -16,8 +17,8 @@ const FIELDS = [
   { id: 'monthlySaving', obj: '월 저축액을', subj: '월 저축액은', required: true },
   { id: 'targetPrice', obj: '목표 주택 가격을', subj: '목표 주택 가격은', required: true },
   { id: 'loanAmount', obj: '대출 가능 금액을', subj: '대출 가능 금액은', required: false },
-  { id: 'riseRate', obj: '연 주택 가격 상승률을', subj: '연 주택 가격 상승률은', required: true },
-  { id: 'returnRate', obj: '연 저축 수익률을', subj: '연 저축 수익률은', required: true }
+  { id: 'riseRate', obj: '연 주택 가격 상승률을', subj: '연 주택 가격 상승률은', required: true, max: 100 },
+  { id: 'returnRate', obj: '연 저축 수익률을', subj: '연 저축 수익률은', required: true, max: 100 }
 ];
 
 // ===== 1. 입력 검증 =====
@@ -37,6 +38,7 @@ function getFieldError(field, value) {
   }
   if (Number.isNaN(value)) return field.subj + ' 숫자로 입력하세요. 예: 5,000';
   if (value < 0) return field.subj + ' 0 이상으로 입력하세요.';
+  if (field.max !== undefined && value > field.max) return field.subj + ' ' + field.max + ' 이하로 입력하세요. 예: 3';
   if (field.id === 'targetPrice' && value <= 0) return '목표 주택 가격은 0보다 크게 입력하세요.';
   return '';
 }
@@ -155,6 +157,7 @@ function handleFieldInput(event) {
   if (input.getAttribute('aria-invalid') === 'true' && getFieldError(field, parseNumber(input.value)) === '') {
     clearFieldError(input);                             // 분기: 오류였던 칸이 올바른 값이 됨
   }
+  if (lastCalcRaw) markResultFresh(isSameAsLastCalc()); // 분기: 이미 결과가 있으면 최신 여부 표시
 }
 
 // ===== 2. 계산 =====
@@ -212,7 +215,7 @@ function getResultMessage(result) {
     const goalYear = BASE_YEAR + result.years;
     return { status: '목표까지 예상 소요 기간', when: goalYear + '년 목표 달성 예상',
       basis: goalYear + '년 기준 (' + result.years + '년 뒤)',
-      text: goalYear + '년에 자산과 대출 가능 금액의 합이 그해 예상 주택 가격 이상이 됩니다.' };
+      text: '' };                                      // 달성 연도 줄과 같은 내용이라 설명 문장은 생략
   }
   const gap = result.price - (result.asset + result.loan);
   return { status: MAX_YEARS + '년 안에 달성하기 어렵습니다', when: (BASE_YEAR + MAX_YEARS) + '년까지 달성하지 못함',
@@ -271,6 +274,7 @@ function renderResult(result, live) {
   document.getElementById('resultYear').textContent = message.when;
   document.getElementById('resultYear').hidden = false;
   document.getElementById('resultText').textContent = message.text;
+  document.getElementById('resultText').hidden = message.text === '';
   renderStatement(result, message.basis);
   document.getElementById('resultActions').hidden = false;
 
@@ -287,6 +291,38 @@ function playResultUpdate() {
   );
 }
 
+// 지금(올해) 기준 달성률과 부족 금액을 보여 줍니다. 달성률 = (현재 자산 + 대출 가능 금액) ÷ 목표 주택 가격
+function renderProgress(values) {
+  const budget = values.currentAsset + values.loanAmount;
+  const ratio = Math.min(1, budget / values.targetPrice);
+  const percent = ratio * 100;
+  const text = percent >= 100 ? '100%' : percent < 1 ? percent.toFixed(1) + '%' : Math.floor(percent) + '%';
+  const gap = values.targetPrice - budget;
+  document.getElementById('progressRate').textContent = text;
+  document.getElementById('progressFill').style.width = (ratio * 100).toFixed(1) + '%';
+  document.getElementById('progressGap').textContent = gap > 0
+    ? '지금 부족한 금액 ' + formatMoney(gap) + ' (목표 ' + formatMoney(values.targetPrice) + ' 중 ' + formatMoney(budget) + ' 확보)'
+    : '지금 자산과 대출 가능 금액으로 목표 가격을 모두 마련했습니다.';
+  document.getElementById('resultProgress').hidden = false;
+}
+
+// 결과가 지금 입력값 기준인지(최신) 이전 입력값 기준인지 알려 줍니다.
+function markResultFresh(isFresh) {
+  const card = document.getElementById('resultCard');
+  const note = document.getElementById('resultFreshness');
+  card.dataset.stale = String(!isFresh);
+  note.textContent = isFresh ? '지금 입력값 기준의 결과입니다' : '입력값이 바뀌었습니다. 계산하기를 누르면 결과가 갱신됩니다';
+  note.hidden = false;
+}
+
+// 입력칸의 지금 값이 마지막으로 계산한 값과 같은지 확인합니다.
+function isSameAsLastCalc() {
+  if (!lastCalcRaw) return true;
+  return FIELDS.every(function (field) {
+    return document.getElementById(field.id).value.trim() === lastCalcRaw[field.id];
+  });
+}
+
 // 결과 카드를 처음 상태로 되돌립니다.
 function renderEmptyResult() {
   const card = document.getElementById('resultCard');
@@ -296,7 +332,12 @@ function renderEmptyResult() {
   document.getElementById('resultTitle').hidden = true;
   document.getElementById('resultYear').hidden = true;
   document.getElementById('resultText').textContent = '현재 자산, 월 저축액, 목표 주택 가격을 넣고 계산하기를 누르세요.';
+  document.getElementById('resultText').hidden = false;
   document.getElementById('resultFacts').hidden = true;
+  document.getElementById('resultProgress').hidden = true;
+  document.getElementById('resultFreshness').hidden = true;
+  card.dataset.stale = 'false';
+  lastCalcRaw = null;
   document.getElementById('resultActions').hidden = true;
 }
 
@@ -495,8 +536,8 @@ function redrawChartOnResize() {
 
 const SIM_CONTROLS = [
   { id: 'simMonthly', field: 'monthlySaving', max: 1000, step: 10 },
-  { id: 'simRise', field: 'riseRate', max: 10, step: 0.1 },
-  { id: 'simReturn', field: 'returnRate', max: 10, step: 0.1 }
+  { id: 'simRise', field: 'riseRate', max: 10, step: 0.1, limit: 100 },
+  { id: 'simReturn', field: 'returnRate', max: 10, step: 0.1, limit: 100 }
 ];
 let baseline = null;                                   // 마지막으로 직접 계산한 결과와 조건
 
@@ -517,7 +558,8 @@ function syncSliders(values) {
   SIM_CONTROLS.forEach(function (control) {
     const slider = document.getElementById(control.id);
     const value = values[control.field];
-    const max = Math.max(control.max, Math.ceil((value * 1.5) / (control.step * 10)) * control.step * 10);
+    const wanted = Math.max(control.max, Math.ceil((value * 1.5) / (control.step * 10)) * control.step * 10);
+    const max = control.limit ? Math.min(control.limit, wanted) : wanted;   // 비율은 검증 상한(100%)을 넘지 않게
     slider.max = String(max);
     slider.value = String(value);
     slider.disabled = false;
@@ -656,6 +698,9 @@ function runCalculation(options) {
   }
   const result = calculateYears(check.values);
   renderResult(result, opts.live);
+  renderProgress(check.values);
+  lastCalcRaw = check.raw;
+  markResultFresh(true);
   renderYearTable(result);
   renderProjectionChart(result, check.values);
   if (opts.baseline) setBaseline(result, check.values); // 분기: 사용자가 직접 계산한 조건 = 비교 기준

@@ -78,12 +78,33 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 }
 .result-card__inner {
   height: 100%;
-  display: flex; flex-direction: column; gap: var(--s-5);
-  padding: var(--s-7);
+  display: flex; flex-direction: column; gap: var(--s-4);
+  padding: var(--s-6) var(--s-7);
 }
 /* 머리줄: 왼쪽 "계산 결과", 오른쪽 작은 3D 일러스트(보조 요소) */
 .result-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-4); }
+.result-card__heading { display: grid; gap: var(--s-1); }
 .result-card__eyebrow { margin: 0; font-size: 15px; font-weight: 500; color: var(--ink); }
+/* 최신/이전 입력 기준 안내: 글자로 상태를 알리고, 이전 결과면 큰 숫자를 회색으로 */
+.result-card__freshness { margin: 0; font-size: 14px; color: var(--muted); }
+.result-card__freshness[hidden] { display: none; }
+.result-card[data-stale="true"] .result-card__freshness { color: var(--ink); font-weight: 500; }
+.result-card[data-stale="true"] .result-card__num { color: var(--muted) !important; }
+
+/* 현재 달성률: 가는 막대 하나(장식 없음) */
+.result-progress { margin-top: var(--s-4); display: grid; gap: var(--s-2); }
+.result-progress[hidden] { display: none; }
+.result-progress__row { display: flex; justify-content: space-between; align-items: baseline; }
+.result-progress__label { font-size: 15px; color: var(--ink); }
+.result-progress__rate { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.result-progress__bar { height: 6px; border-radius: 3px; background: var(--line-strong); overflow: hidden; }
+.result-progress__fill { display: block; height: 100%; width: 0; background: var(--p-accent); border-radius: 3px; }
+.result-progress__gap { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); font-variant-numeric: tabular-nums; }
+.result-statement__foot { margin: var(--s-3) 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.field__tag { margin-left: 4px; font-size: 14px; font-weight: 400; color: var(--muted); }
+
+/* 폼과 결과는 진입 모션에서 크기를 바꾸지 않음 (축소 상태가 남아 오른쪽 끝이 어긋나는 것 방지) */
+.calc-hero [data-enter-media] { scale: none !important; transition: none !important; }
 .result-card__art { display: flex; flex: none; }
 .slot {
   flex: none;
@@ -114,22 +135,23 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 }
 .result-card__years[hidden] { display: none; }
 .result-card__pre { font-size: 28px; letter-spacing: -0.02em; }
-.result-card__num { font-size: clamp(72px, 4.4vw + 20px, 104px); letter-spacing: -0.05em; }
+.result-card__num { font-size: clamp(64px, 3.6vw + 20px, 88px); letter-spacing: -0.05em; }
 .result-card__unit { font-size: clamp(28px, 1.4vw + 12px, 40px); letter-spacing: -0.02em; }
 .result-card[data-state="achieved"] .result-card__num,
 .result-card[data-state="already"] .result-card__num { color: var(--p-accent); }
 .result-card__when { margin: var(--s-2) 0 0; font-size: 20px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
 .result-card__when[hidden] { display: none; }
+.result-card__text[hidden] { display: none; }
 .result-card__text { margin: var(--s-2) 0 0; max-width: 44ch; font-size: var(--t-body); line-height: 1.6; color: var(--ink); }
 
 /* 금액 명세: 카드 안 카드 대신 가는 선으로 나눈 행 목록 */
-.result-statement { margin-top: var(--s-5); }
+.result-statement { margin-top: var(--s-4); }
 .result-statement[hidden] { display: none; }
 .result-statement__caption { margin: 0 0 var(--s-2); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .result-statement__list { margin: 0; border-top: 1px solid var(--line-strong); }
 .result-statement__row {
   display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4);
-  padding: 10px 0; border-bottom: 1px solid var(--line);
+  padding: 8px 0; border-bottom: 1px solid var(--line);
 }
 .result-statement__row dt { font-size: 15px; color: var(--ink); }
 .result-statement__row dd { margin: 0; font-size: 16px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
