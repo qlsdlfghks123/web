@@ -8,6 +8,7 @@
 // ===== 상수 =====
 const MAX_YEARS = 50;                          // 최대 계산 기간(년)
 const STORAGE_KEY = 'homeCalc.lastInput';      // localStorage 저장 키
+const BASE_YEAR = new Date().getFullYear();    // 계산 기준 연도(올해). 1년차 = 내년
 
 // 입력 칸 정보: id, 오류 문구에 쓸 이름(을/은 조사 포함), 필수 여부
 const FIELDS = [
@@ -200,19 +201,54 @@ function formatMoney(manwon) {
 
 // ===== 3. 결과 표시 =====
 
-// 결과 상태별 안내 문구를 만듭니다.
+// 결과 상태별 안내 문구를 만듭니다. (status: 위 한 줄, when: 달성 연도 줄, basis: 명세 기준 시점)
 function getResultMessage(result) {
   if (result.status === 'already') {
-    return { label: '이미 달성 · 0년', title: '이미 목표 금액을 보유하고 있습니다',
+    return { status: '이미 목표 금액을 보유하고 있습니다', when: BASE_YEAR + '년 현재 바로 구매 가능',
+      basis: BASE_YEAR + '년 현재 기준',
       text: '지금 자산과 대출 가능 금액만으로 목표 주택을 살 수 있습니다. 소요 기간은 0년입니다.' };
   }
   if (result.status === 'achieved') {
-    return { label: '정상 달성', title: '약 ' + result.years + '년 소요',
-      text: result.years + '년 뒤 자산과 대출 가능 금액의 합이 그해 예상 주택 가격 이상이 됩니다.' };
+    const goalYear = BASE_YEAR + result.years;
+    return { status: '목표까지 예상 소요 기간', when: goalYear + '년 목표 달성 예상',
+      basis: goalYear + '년 기준 (' + result.years + '년 뒤)',
+      text: goalYear + '년에 자산과 대출 가능 금액의 합이 그해 예상 주택 가격 이상이 됩니다.' };
   }
   const gap = result.price - (result.asset + result.loan);
-  return { label: '달성 불가', title: MAX_YEARS + '년 안에 달성하기 어렵습니다',
+  return { status: MAX_YEARS + '년 안에 달성하기 어렵습니다', when: (BASE_YEAR + MAX_YEARS) + '년까지 달성하지 못함',
+    basis: (BASE_YEAR + MAX_YEARS) + '년 기준 (' + MAX_YEARS + '년 뒤)',
     text: MAX_YEARS + '년 뒤에도 ' + formatMoney(gap) + '이 부족합니다. 월 저축액을 늘리거나 목표 주택 가격을 조정해 다시 계산해 보세요.' };
+}
+
+// 소요 기간을 "약 18년"처럼 숫자를 크게 그립니다. 글자만 넣으므로 HTML 삽입 위험이 없습니다.
+function renderYearsFigure(result) {
+  const el = document.getElementById('resultTitle');
+  const parts = { already: ['', '0', '년'], achieved: ['약 ', String(result.years), '년'], impossible: ['', String(MAX_YEARS), '년 초과'] };
+  const texts = parts[result.status];
+  const classes = ['result-card__pre', 'result-card__num', 'result-card__unit'];
+  el.replaceChildren();
+  texts.forEach(function (text, i) {
+    if (!text) return;                                 // 분기: "약"이 없는 상태
+    const span = document.createElement('span');
+    span.className = classes[i];
+    span.textContent = text;
+    el.appendChild(span);
+  });
+  el.hidden = false;
+}
+
+// 목표 시점의 금액 명세(주택 가격, 자산, 대출, 구매 가능 금액, 여유 또는 부족)를 채웁니다.
+function renderStatement(result, basisText) {
+  const budget = result.asset + result.loan;
+  const gap = budget - result.price;
+  document.getElementById('resultBasis').textContent = basisText;
+  document.getElementById('factPrice').textContent = formatMoney(result.price);
+  document.getElementById('factAsset').textContent = formatMoney(result.asset);
+  document.getElementById('factLoan').textContent = formatMoney(result.loan);
+  document.getElementById('factBudget').textContent = formatMoney(budget);
+  document.getElementById('factGapLabel').textContent = gap >= 0 ? '여유 금액' : '부족 금액';
+  document.getElementById('factGap').textContent = (gap >= 0 ? '+' : '−') + formatMoney(Math.abs(gap));
+  document.getElementById('resultFacts').hidden = false;
 }
 
 // 결과 상태에 맞는 그림 하나만 보이게 합니다. (empty, already, achieved, impossible)
@@ -229,13 +265,12 @@ function renderResult(result) {
 
   card.dataset.state = result.status;
   showStateArt(result.status);
-  document.getElementById('resultLabel').textContent = message.label;
-  document.getElementById('resultTitle').textContent = message.title;
+  document.getElementById('resultLabel').textContent = message.status;
+  renderYearsFigure(result);
+  document.getElementById('resultYear').textContent = message.when;
+  document.getElementById('resultYear').hidden = false;
   document.getElementById('resultText').textContent = message.text;
-  document.getElementById('factPrice').textContent = formatMoney(result.price);
-  document.getElementById('factAsset').textContent = formatMoney(result.asset);
-  document.getElementById('factBudget').textContent = formatMoney(result.asset + result.loan);
-  document.getElementById('resultFacts').hidden = false;
+  renderStatement(result, message.basis);
   document.getElementById('resultActions').hidden = false;
 
   playResultUpdate();
@@ -256,9 +291,10 @@ function renderEmptyResult() {
   const card = document.getElementById('resultCard');
   card.dataset.state = 'empty';
   showStateArt('empty');
-  document.getElementById('resultLabel').textContent = '계산 결과';
-  document.getElementById('resultTitle').textContent = '결과가 여기에 표시됩니다';
-  document.getElementById('resultText').textContent = '값을 입력하고 계산하기를 누르면 집을 살 수 있는 해와 그때의 예상 금액을 알려 드립니다.';
+  document.getElementById('resultLabel').textContent = '값을 입력하면 목표까지 걸리는 기간을 보여 드립니다';
+  document.getElementById('resultTitle').hidden = true;
+  document.getElementById('resultYear').hidden = true;
+  document.getElementById('resultText').textContent = '현재 자산, 월 저축액, 목표 주택 가격을 넣고 계산하기를 누르세요.';
   document.getElementById('resultFacts').hidden = true;
   document.getElementById('resultActions').hidden = true;
 }

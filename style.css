@@ -72,18 +72,19 @@ body { word-break: keep-all; overflow-wrap: break-word; }
   padding: 0;
   overflow: hidden;
   border-radius: var(--r-lg);
-  background: var(--p-surface);            /* 이미지가 없어도 이 색으로 카드가 보입니다 */
+  background: #f7f8fa;                     /* 입력(흰 바탕)과 결과(옅은 회색 면)를 면 색으로만 구분 */
   border: 1px solid var(--line);
   box-shadow: none;
 }
-.result-card__texture { position: absolute; inset: 0; z-index: -1; }
-.result-card__texture img { width: 100%; height: 100%; object-fit: cover; }
 .result-card__inner {
   height: 100%;
   display: flex; flex-direction: column; gap: var(--s-5);
   padding: var(--s-7);
 }
-.result-card__art { display: flex; }
+/* 머리줄: 왼쪽 "계산 결과", 오른쪽 작은 3D 일러스트(보조 요소) */
+.result-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-4); }
+.result-card__eyebrow { margin: 0; font-size: 15px; font-weight: 500; color: var(--ink); }
+.result-card__art { display: flex; flex: none; }
 .slot {
   flex: none;
   aspect-ratio: 1 / 1;
@@ -93,39 +94,50 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 }
 .slot img { width: 100%; height: 100%; object-fit: contain; }
 .slot[hidden] { display: none; }
-.slot--hero { width: min(300px, 100%); }
-.slot--state { width: 220px; }
+.slot--hero { width: 200px; }              /* 계산 전: 빈 화면을 채우는 조금 큰 그림 */
+.slot--state { width: 112px; }             /* 계산 후: 숫자를 돕는 작은 그림 */
 /* 이미지가 들어오면 자리표시 색을 없애 투명 배경 그림이 카드 위에 바로 놓이게 합니다 */
 .slot:has(img:not([hidden])) { background: transparent; }
+.result-card[data-state="empty"] .result-card__head { flex-direction: column-reverse; align-items: flex-start; }
+/* 계산 후: 일러스트는 오른쪽 위 모서리에 작게 두고 글 흐름에서 빼서 숫자가 위로 올라오게 */
+.result-card:not([data-state="empty"]) .result-card__art { position: absolute; top: var(--s-6); right: var(--s-6); }
+.result-card:not([data-state="empty"]) .result-card__status { max-width: calc(100% - 128px); }
 
-.result-card__body { display: grid; gap: var(--s-3); }
-.result-card__label {
-  justify-self: start;
-  margin: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--p-bg);
-  font-size: var(--t-label); font-weight: 500; color: var(--ink);
+.result-card__body { display: grid; gap: var(--s-2); align-content: start; }
+.result-card__status { margin: 0; font-size: 16px; font-weight: 500; color: var(--ink); }
+/* 가장 중요한 정보: 예상 소요 기간 */
+.result-card__years {
+  margin: var(--s-1) 0 0;
+  display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 6px;
+  font-family: var(--font-display); font-weight: 500; color: var(--ink);
+  font-variant-numeric: tabular-nums; line-height: 1;
 }
-/* 상태는 색만이 아니라 글자(이미 달성, 정상 달성, 달성 불가)로도 구분합니다 */
-.result-card[data-state="achieved"] .result-card__label,
-.result-card[data-state="already"] .result-card__label { border-color: var(--p-accent); color: var(--p-accent); }
-.result-card[data-state="impossible"] .result-card__label { border-color: var(--ink); }
-.result-card__title {
-  margin: 0;
-  font-family: var(--font-display); font-weight: var(--display-weight);
-  font-size: clamp(28px, 1.4vw + 16px, 40px); line-height: 1.2; letter-spacing: -0.02em;
-  text-wrap: balance;
+.result-card__years[hidden] { display: none; }
+.result-card__pre { font-size: 28px; letter-spacing: -0.02em; }
+.result-card__num { font-size: clamp(72px, 4.4vw + 20px, 104px); letter-spacing: -0.05em; }
+.result-card__unit { font-size: clamp(28px, 1.4vw + 12px, 40px); letter-spacing: -0.02em; }
+.result-card[data-state="achieved"] .result-card__num,
+.result-card[data-state="already"] .result-card__num { color: var(--p-accent); }
+.result-card__when { margin: var(--s-2) 0 0; font-size: 20px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.result-card__when[hidden] { display: none; }
+.result-card__text { margin: var(--s-2) 0 0; max-width: 44ch; font-size: var(--t-body); line-height: 1.6; color: var(--ink); }
+
+/* 금액 명세: 카드 안 카드 대신 가는 선으로 나눈 행 목록 */
+.result-statement { margin-top: var(--s-5); }
+.result-statement[hidden] { display: none; }
+.result-statement__caption { margin: 0 0 var(--s-2); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.result-statement__list { margin: 0; border-top: 1px solid var(--line-strong); }
+.result-statement__row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4);
+  padding: 10px 0; border-bottom: 1px solid var(--line);
 }
-.result-card__text { margin: 0; max-width: 46ch; font-size: var(--t-body); line-height: 1.6; color: var(--ink); }
-.result-card__facts {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4);
-  margin: var(--s-2) 0 0; padding-top: var(--s-4); border-top: 1px solid var(--line);
-}
-.result-card__facts[hidden] { display: none; }
-.result-card__facts dt { font-size: var(--t-small); color: var(--muted); }
-.result-card__facts dd { margin: var(--s-1) 0 0; font-size: 18px; font-weight: 500; color: var(--ink); }
+.result-statement__row dt { font-size: 15px; color: var(--ink); }
+.result-statement__row dd { margin: 0; font-size: 16px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+.result-statement__note { margin-left: 6px; font-size: 13px; color: var(--muted); }
+.result-statement__row--total { border-bottom-color: var(--line-strong); }
+.result-statement__row--total dt, .result-statement__row--total dd { font-weight: 500; }
+.result-statement__row--total dd { font-size: 18px; }
+.result-statement__row--gap { border-bottom: 0; }
 .result-card__actions {
   margin-top: auto;
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5);
@@ -266,9 +278,9 @@ main > .calc-hero { height: auto; min-height: 100vh; min-height: 100svh; overflo
   .method-stats { grid-template-columns: minmax(0, 1fr); }
   .calc-form .btn-row .btn { flex: 1 1 100%; }
   .result-card__inner { padding: var(--s-5); }
-  .slot--hero { width: min(220px, 100%); }
-  .slot--state { width: 128px; }
-  .result-card__facts { grid-template-columns: minmax(0, 1fr); }
+  .slot--hero { width: 160px; }
+  .slot--state { width: 80px; }
+  .result-statement__row dt { font-size: 14px; }
   .result-card__actions .btn { flex: 1 1 100%; }
   .table-frame { height: 56svh; }
   .gu-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }

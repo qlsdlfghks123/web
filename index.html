@@ -84,7 +84,7 @@
           <h1 id="hero-h">내 집 마련 기간 계산기</h1>
           <p class="hero__lead">현재 자산과 월 저축액으로 목표 주택 가격까지 걸리는 기간을 최대 50년까지 계산합니다.</p>
 
-          <form class="calc-form" id="calcForm" novalidate>
+          <form class="calc-form" id="calcForm" novalidate data-enter-media>
             <div class="field field--money">
               <label for="currentAsset">현재 보유 자산<span class="sr-only"> (만원 단위)</span></label>
               <div class="field__box"><input id="currentAsset" name="currentAsset" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="currentAsset-hint currentAsset-err"><span class="field__suffix" aria-hidden="true">만원</span></div>
@@ -135,41 +135,48 @@
           </form>
         </div>
 
-        <!-- 결과 카드: 결과가 바뀌면 스크린리더가 읽도록 aria-live="polite" -->
-        <div class="card result-card span-6 start-7" id="resultCard" data-state="empty" role="region" aria-label="계산 결과">
-          <div class="result-card__texture" aria-hidden="true">
-            <img src="images/result-texture.webp" width="1280" height="960" alt="" data-slot="result-texture">
-          </div>
+        <!-- 결과 영역: 소요 기간을 가장 크게, 일러스트는 보조. 바뀐 내용은 aria-live로 읽어 줌 -->
+        <div class="card result-card span-6 start-7" id="resultCard" data-state="empty" role="region" aria-labelledby="resultEyebrow" data-enter-media>
           <div class="result-card__inner">
-            <div class="result-card__art">
-              <div class="slot slot--hero" data-state-art="empty">
-                <img src="images/hero-object.webp" width="640" height="640" alt="" fetchpriority="high" data-slot="hero-object">
-              </div>
-              <div class="slot slot--state" data-state-art="already" hidden>
-                <img src="images/state-achieved.webp" width="640" height="640" alt="" loading="lazy" data-slot="state-achieved">
-              </div>
-              <div class="slot slot--state" data-state-art="achieved" hidden>
-                <img src="images/state-normal.webp" width="640" height="640" alt="" loading="lazy" data-slot="state-normal">
-              </div>
-              <div class="slot slot--state" data-state-art="impossible" hidden>
-                <img src="images/state-impossible.webp" width="640" height="640" alt="" loading="lazy" data-slot="state-impossible">
+            <div class="result-card__head">
+              <p class="result-card__eyebrow" id="resultEyebrow">계산 결과</p>
+              <div class="result-card__art">
+                <div class="slot slot--hero" data-state-art="empty">
+                  <img src="images/hero-object.webp" width="640" height="640" alt="" fetchpriority="high" data-slot="hero-object">
+                </div>
+                <div class="slot slot--state" data-state-art="already" hidden>
+                  <img src="images/state-achieved.webp" width="640" height="640" alt="" loading="lazy" data-slot="state-achieved">
+                </div>
+                <div class="slot slot--state" data-state-art="achieved" hidden>
+                  <img src="images/state-normal.webp" width="640" height="640" alt="" loading="lazy" data-slot="state-normal">
+                </div>
+                <div class="slot slot--state" data-state-art="impossible" hidden>
+                  <img src="images/state-impossible.webp" width="640" height="640" alt="" loading="lazy" data-slot="state-impossible">
+                </div>
               </div>
             </div>
 
             <div class="result-card__body" id="resultBody" aria-live="polite">
-              <p class="result-card__label" id="resultLabel">계산 결과</p>
-              <p class="result-card__title" id="resultTitle">결과가 여기에 표시됩니다</p>
-              <p class="result-card__text" id="resultText">값을 입력하고 계산하기를 누르면 집을 살 수 있는 해와 그때의 예상 금액을 알려 드립니다.</p>
-              <dl class="result-card__facts" id="resultFacts" hidden>
-                <div><dt>예상 주택 가격</dt><dd id="factPrice"></dd></div>
-                <div><dt>예상 자산</dt><dd id="factAsset"></dd></div>
-                <div><dt>대출 포함 구매 가능 금액</dt><dd id="factBudget"></dd></div>
-              </dl>
+              <p class="result-card__status" id="resultLabel">값을 입력하면 목표까지 걸리는 기간을 보여 드립니다</p>
+              <p class="result-card__years" id="resultTitle" hidden></p>
+              <p class="result-card__when" id="resultYear" hidden></p>
+              <p class="result-card__text" id="resultText">현재 자산, 월 저축액, 목표 주택 가격을 넣고 계산하기를 누르세요.</p>
+
+              <div class="result-statement" id="resultFacts" hidden>
+                <p class="result-statement__caption" id="resultBasis"></p>
+                <dl class="result-statement__list">
+                  <div class="result-statement__row"><dt>예상 주택 가격</dt><dd id="factPrice"></dd></div>
+                  <div class="result-statement__row"><dt>예상 자산</dt><dd id="factAsset"></dd></div>
+                  <div class="result-statement__row"><dt>대출 가능 금액</dt><dd id="factLoan"></dd></div>
+                  <div class="result-statement__row result-statement__row--total"><dt>구매 가능 금액 <span class="result-statement__note">자산 + 대출</span></dt><dd id="factBudget"></dd></div>
+                  <div class="result-statement__row result-statement__row--gap"><dt id="factGapLabel">여유 금액</dt><dd id="factGap"></dd></div>
+                </dl>
+              </div>
             </div>
 
             <div class="result-card__actions" id="resultActions" hidden>
               <button class="btn btn--secondary" type="button" id="recalcButton">다시 계산</button>
-              <a class="link" href="#table">연도별 표 보기</a>
+              <a class="link" href="#table">연도별 예상 보기</a>
             </div>
           </div>
         </div>
