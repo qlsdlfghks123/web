@@ -359,7 +359,7 @@
   </section>
 
   <!-- 4. 계산 방식과 유의사항 (배정된 모먼트 counter-rolls) -->
-  <section class="section" id="method" style="--hm: 2" aria-labelledby="method-h">
+  <section class="section" id="method" aria-labelledby="method-h">
     <div class="wrap">
       <div class="section-head">
         <h2 id="method-h">계산 방식과 유의사항</h2>
@@ -387,12 +387,16 @@
 
 <footer class="footer closing" id="contact" aria-labelledby="close-h">
   <div class="wrap">
-    <div class="closing__cta close--type">
-      <div class="section-head">
+    <!-- 마무리 줄: 큰 전체 너비 버튼 대신 제목 + 보통 크기 버튼 한 줄 -->
+    <div class="closing__cta close--row">
+      <div class="close-row__text">
         <h2 id="close-h">조건을 바꿔 다시 계산</h2>
         <p>월 저축액이나 목표 가격을 바꾸면 기간이 얼마나 달라지는지 바로 볼 수 있습니다.</p>
       </div>
-      <a class="btn btn--primary btn--xl btn--wide" href="#currentAsset">계산하기<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      <div class="btn-row close-row__actions">
+        <a class="btn btn--primary" href="#currentAsset">계산하기</a>
+        <a class="btn btn--secondary" href="#map">구별 실거래가 보기</a>
+      </div>
     </div>
   </div>
 </footer>

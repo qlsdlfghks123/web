@@ -380,7 +380,7 @@ function createSvgEl(tag, attrs, text) {
 // 그래프 크기와 좌표 변환 함수(x, y)를 만듭니다.
 function getChartFrame(series, width) {
   const height = width < 520 ? 240 : 320;
-  const pad = { left: 52, right: 16, top: 16, bottom: 32 };
+  const pad = { left: 52, right: 24, top: 16, bottom: 32 };
   const lastYear = Math.max(1, series[series.length - 1].year);
   const maxValue = Math.max.apply(null, series.map(function (p) { return Math.max(p.price, p.budget); }));
   const step = getNiceStep(maxValue, 4);
