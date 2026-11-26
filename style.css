@@ -174,13 +174,39 @@ button, input, a { touch-action: manipulation; }
 .gu-btn[aria-pressed="true"] { border: 2px solid var(--p-accent); background: #eef2fd; }
 .gu-btn[aria-pressed="true"] .gu-btn__name::after { content: " ✓"; color: var(--p-accent); }
 .gu-btn[aria-pressed="true"] .gu-btn__price { color: var(--ink); }
-.gu-status { margin: 0; min-height: 3em; font-size: var(--t-body); line-height: 1.6; color: var(--ink); }
-.gu-status .link { margin-left: var(--s-2); }
-.gu-source { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.gu-btn.is-hover { border-color: var(--p-accent); }
+.gu-list li[hidden] { display: none; }
+
+/* 구 검색 */
+.gu-search { display: grid; gap: var(--s-2); }
+.gu-search label { font-size: 15px; font-weight: 500; }
+.gu-search input {
+  width: 100%; height: 48px; padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--p-bg); color: var(--ink); font: 400 16px var(--font-text);
+}
+.gu-count { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* 선택한 구 상세: 가는 선으로 나눈 행 목록 + 적용 버튼 */
+.gu-detail { margin-top: var(--s-5); padding-top: var(--s-5); border-top: 1px solid var(--line-strong); }
+.gu-detail__empty { margin: 0; font-size: var(--t-body); color: var(--ink); }
+.gu-detail__empty[hidden], .gu-detail__body[hidden] { display: none; }
+.gu-detail__name { margin: 0 0 var(--s-3); font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
+.gu-detail__list { margin: 0 0 var(--s-5); }
+.gu-detail__row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4); padding: 10px 0; border-bottom: 1px solid var(--line); }
+.gu-detail__row dt { font-size: 15px; }
+.gu-detail__row dd { margin: 0; text-align: right; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.gu-detail__count { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.gu-status { margin: var(--s-3) 0 0; font-size: var(--t-body); line-height: 1.6; color: var(--ink); }
+.gu-status:empty { display: none; }
+.gu-status .link { margin-left: var(--s-1); }
+.gu-source { margin: var(--s-5) 0 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
 
 /* 지도: 5단계 파랑(대비 확인: 0~3단계 글자는 검정, 4단계는 흰색) */
-/* padding-top 12px: 왼쪽 첫 글자(44px 높이 가운데의 "가격 기준")와 지도 윗선을 맞춤 */
-.gu-map { display: grid; gap: var(--s-3); padding-top: 12px; }
+.gu-map { display: grid; gap: var(--s-3); }
+/* 상세 패널이 생겨 내용이 한 화면보다 길 수 있으므로 지도 섹션은 내용 높이 */
+main > #map { height: auto; min-height: 0; }
+main > #map > .wrap { height: auto; }
 .gu-map__svg { display: block; width: 100%; height: auto; max-height: 460px; }
 .gu-map__area { fill: #eef2fd; stroke: #ffffff; stroke-width: 1.5; cursor: pointer; transition: fill .2s ease; }
 .gu-map__area[data-step="0"], .gu-legend__swatch[data-step="0"] { fill: #eef2fd; background: #eef2fd; }
@@ -188,7 +214,8 @@ button, input, a { touch-action: manipulation; }
 .gu-map__area[data-step="2"], .gu-legend__swatch[data-step="2"] { fill: #a8bdf3; background: #a8bdf3; }
 .gu-map__area[data-step="3"], .gu-legend__swatch[data-step="3"] { fill: #5f82e8; background: #5f82e8; }
 .gu-map__area[data-step="4"], .gu-legend__swatch[data-step="4"] { fill: #1a4be0; background: #1a4be0; }
-.gu-map__area:hover { stroke: var(--ink); stroke-width: 2; }
+.gu-map__area:hover, .gu-map__area.is-hover { stroke: var(--ink); stroke-width: 2; }
+.gu-map__area.is-dimmed { opacity: .25; }
 .gu-map__area.is-selected { stroke: var(--ink); stroke-width: 3.5; }
 .gu-map__labels { pointer-events: none; }
 .gu-map__label { font: 500 14px var(--font-text); fill: var(--ink); text-anchor: middle; dominant-baseline: middle; }
@@ -325,7 +352,7 @@ body > footer.closing > .wrap { height: auto; }
 main > .calc-hero { height: auto; min-height: 100vh; min-height: 100svh; overflow: visible; }
 
 /* 태블릿: 구 목록 다음에 지도가 쌓여 지도 섹션은 두 화면 높이 */
-@media (min-width: 640px) and (max-width: 1023px) { #map { --h: 2; } }
+/* (지도 섹션 높이는 내용에 맞춤: 위 "main > #map" 참고) */
 
 /* 태블릿: 입력 폼 다음에 결과 카드가 쌓입니다 */
 @media (max-width: 1023px) {

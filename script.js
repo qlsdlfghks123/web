@@ -762,27 +762,60 @@ function markSelectedGu(name) {
   document.querySelectorAll('.gu-map__area, .gu-map__label').forEach(function (el) {
     const gu = el.dataset.gu || el.dataset.guLabel;
     el.classList.toggle('is-selected', gu === name);
+    // 분기: 고른 구역을 그룹의 맨 뒤로 옮겨 굵은 테두리가 이웃 구역에 가려지지 않게 함
+    if (gu === name && el.classList.contains('gu-map__area')) el.parentNode.appendChild(el);
   });
 }
 
-// 구를 고르면 그 구의 중간 거래가를 목표 주택 가격에 넣고 계산합니다.
-function selectGu(name) {
+let selectedGu = '';                                   // 지금 고른 구 이름 ('' = 없음)
+
+// 고른 기준에서 이 구가 서울 25개 구 중 몇 번째로 비싼지 돌려줍니다. (1 = 가장 비쌈)
+function getGuRank(name, basis) {
+  const sorted = SEOUL_GU_DATA.districts.slice().sort(function (a, b) {
+    return getGuPrice(b, basis) - getGuPrice(a, basis);
+  });
+  return sorted.findIndex(function (d) { return d.name === name; }) + 1;
+}
+
+// 고른 구의 상세 정보(중간값 두 가지, 거래 건수, 순위)를 보여 줍니다.
+function renderGuDetail(name) {
   const district = findDistrict(name);
   const basis = getPriceBasis();
+  document.getElementById('guDetailName').textContent = name;
+  document.getElementById('guDetailM84').textContent = district.m84Median > 0 ? formatMoney(district.m84Median) : '거래 없음';
+  document.getElementById('guDetailM84Count').textContent = '거래 ' + district.m84Count.toLocaleString('ko-KR') + '건';
+  document.getElementById('guDetailAll').textContent = formatMoney(district.allMedian);
+  document.getElementById('guDetailAllCount').textContent = '거래 ' + district.allCount.toLocaleString('ko-KR') + '건';
+  document.getElementById('guDetailRank').textContent = getGuRank(name, basis) + '위 (' + (basis === 'm84' ? '84㎡ 기준' : '모든 면적 기준') + ')';
+  document.getElementById('guApply').textContent = formatMoney(getGuPrice(district, basis)) + '을 목표 가격으로 적용';
+  document.getElementById('guDetailEmpty').hidden = true;
+  document.getElementById('guDetailBody').hidden = false;
+}
+
+// 구를 고릅니다: 목록·지도 선택 표시를 맞추고 상세를 보여 줍니다. (계산기에는 아직 넣지 않음)
+function selectGu(name) {
+  selectedGu = name;
+  markSelectedGu(name);
+  renderGuDetail(name);
+  document.getElementById('guStatus').textContent = '';
+}
+
+// "목표 가격으로 적용": 고른 구의 중간 거래가를 목표 주택 가격에 넣고 계산합니다.
+function applySelectedGu() {
+  if (!selectedGu) return;
+  const district = findDistrict(selectedGu);
+  const basis = getPriceBasis();
   const price = getGuPrice(district, basis);
-  const basisText = basis === 'm84' && district.m84Median > 0 ? '전용 84㎡ 안팎' : '모든 면적';
   const status = document.getElementById('guStatus');
 
   setFieldValue('targetPrice', price);
-  markSelectedGu(name);
-  const result = runCalculation();
-
+  const result = runCalculation({ moveFocus: false });
   if (result) {                                        // 분기: 계산 성공
-    status.textContent = name + ' ' + basisText + ' 중간값 ' + formatMoney(price) + '을 목표 가격으로 계산했습니다. 결과: '
-      + document.getElementById('resultTitle').textContent + '. ';
+    status.textContent = selectedGu + ' ' + formatMoney(price) + '을 목표 가격으로 계산했습니다. 결과: ' + getYearsLabel(result) + '. ';
     status.insertAdjacentHTML('beforeend', '<a class="link" href="#resultCard">계산 결과 보기</a>');
   } else {                                             // 분기: 다른 칸에 오류가 있어 계산 못 함
-    status.textContent = name + ' 중간값 ' + formatMoney(price) + '을 목표 가격에 넣었습니다. 위 입력칸의 오류를 고친 뒤 계산하기를 누르세요.';
+    status.textContent = '목표 가격에 ' + formatMoney(price) + '을 넣었습니다. 위 계산기의 빈 칸이나 오류를 고친 뒤 계산하기를 누르세요. ';
+    status.insertAdjacentHTML('beforeend', '<a class="link" href="#currentAsset">계산기로 가기</a>');
   }
 }
 
@@ -792,29 +825,76 @@ function handleGuClick(event) {
   if (target) selectGu(target.dataset.gu);
 }
 
-// 가격 기준(84㎡ / 모든 면적)을 바꾸면 다시 칠하고, 선택한 구가 있으면 다시 계산합니다.
-function handleBasisChange() {
-  renderGuMap();
-  const selected = document.querySelector('.gu-btn[aria-pressed="true"]');
-  if (selected) selectGu(selected.dataset.gu);
+// 마우스를 올리거나 키보드로 포커스한 구를 목록과 지도에 함께 표시합니다. name이 ''이면 해제
+function setHoverGu(name) {
+  document.querySelectorAll('.gu-btn, .gu-map__area').forEach(function (el) {
+    el.classList.toggle('is-hover', el.dataset.gu === name);
+  });
 }
 
-// 구 선택과 안내 문구를 처음 상태로 되돌립니다. (초기화 버튼)
+// 목록·지도 위 마우스와 포커스 이동을 받아 setHoverGu를 부릅니다.
+function handleGuHover(event) {
+  const target = event.target.closest('[data-gu]');
+  const leaving = event.type === 'pointerout' || event.type === 'focusout';
+  setHoverGu(target && !leaving ? target.dataset.gu : '');
+}
+
+// 검색어에 맞는 구만 목록에 남기고, 지도에서는 나머지를 흐리게 합니다.
+function handleGuSearch() {
+  const query = document.getElementById('guSearch').value.trim().replace(/구$/, '');
+  let count = 0;
+  SEOUL_GU_DATA.districts.forEach(function (district) {
+    const match = query === '' || district.name.includes(query);
+    const button = document.querySelector('.gu-btn[data-gu="' + district.name + '"]');
+    const area = document.querySelector('.gu-map__area[data-gu="' + district.name + '"]');
+    button.parentElement.hidden = !match;
+    if (area) area.classList.toggle('is-dimmed', !match);
+    if (match) count += 1;
+  });
+  document.getElementById('guCount').textContent = count === 0 ? '일치하는 구가 없습니다' : count + '개 구';
+}
+
+// 검색칸에서 Enter를 누르면 보이는 첫 번째 구를 고릅니다.
+function handleGuSearchKey(event) {
+  if (event.key !== 'Enter') return;
+  const first = document.querySelector('.gu-list li:not([hidden]) .gu-btn');
+  if (!first) return;                                  // 분기: 일치하는 구 없음
+  event.preventDefault();
+  selectGu(first.dataset.gu);
+  first.focus();
+}
+
+// 가격 기준(84㎡ / 모든 면적)을 바꾸면 목록 가격·지도 색·상세를 다시 그립니다.
+function handleBasisChange() {
+  renderGuMap();
+  if (selectedGu) renderGuDetail(selectedGu);
+}
+
+// 구 선택과 상세, 검색을 처음 상태로 되돌립니다. (초기화 버튼)
 function clearGuSelection() {
+  selectedGu = '';
   markSelectedGu('');
-  document.getElementById('guStatus').textContent = '구를 고르면 여기에 넣은 가격과 계산 결과가 표시됩니다.';
+  document.getElementById('guDetailBody').hidden = true;
+  document.getElementById('guDetailEmpty').hidden = false;
+  document.getElementById('guStatus').textContent = '';
 }
 
 // 지도 기능을 준비합니다. 데이터 파일이 없으면 안내만 남깁니다.
 function initGuMap() {
   if (typeof SEOUL_GU_DATA === 'undefined') {          // 분기: data/seoul-gu-prices.js 를 못 불러옴
-    document.getElementById('guStatus').textContent = '구별 실거래가 자료를 불러오지 못했습니다. 위 계산기는 그대로 쓸 수 있습니다.';
+    document.getElementById('guDetailEmpty').textContent = '구별 실거래가 자료를 불러오지 못했습니다. 위 계산기는 그대로 쓸 수 있습니다.';
     return;
   }
   buildGuList();
   renderGuMap();
-  document.getElementById('guList').addEventListener('click', handleGuClick);
-  document.getElementById('guMap').addEventListener('click', handleGuClick);
+  ['guList', 'guMap'].forEach(function (id) {
+    const el = document.getElementById(id);
+    el.addEventListener('click', handleGuClick);
+    ['pointerover', 'pointerout', 'focusin', 'focusout'].forEach(function (type) { el.addEventListener(type, handleGuHover); });
+  });
+  document.getElementById('guSearch').addEventListener('input', handleGuSearch);
+  document.getElementById('guSearch').addEventListener('keydown', handleGuSearchKey);
+  document.getElementById('guApply').addEventListener('click', applySelectedGu);
   document.querySelectorAll('input[name="priceBasis"]').forEach(function (radio) {
     radio.addEventListener('change', handleBasisChange);
   });
