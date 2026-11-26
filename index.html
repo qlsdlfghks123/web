@@ -63,7 +63,7 @@
     <nav class="nav__links" aria-label="주요 메뉴">
       <div class="nav__item"><a class="nav__link" href="#top">계산기</a></div>
       <div class="nav__item"><a class="nav__link" href="#map">구별 시세</a></div>
-      <div class="nav__item"><a class="nav__link" href="#table">연도별 표</a></div>
+      <div class="nav__item"><a class="nav__link" href="#table">연도별 예상</a></div>
       <div class="nav__item"><a class="nav__link" href="#method">계산 방식</a></div>
     </nav>
     <div class="nav__actions">
@@ -271,26 +271,42 @@
     </div>
   </section>
 
-  <!-- 3. 연도별 표 -->
+  <!-- 3. 연도별 예상: 선 그래프(마우스 보조) + 표(모든 사용자용 같은 데이터) -->
   <section class="section" id="table" aria-labelledby="table-h">
     <div class="wrap">
       <div class="section-head">
-        <h2 id="table-h">연도별 예상 표</h2>
-        <p class="t-lead">주택 가격과 자산이 해마다 어떻게 바뀌는지 달성한 해까지 보여 줍니다. 달성하지 못하면 50년 전체를 보여 줍니다.</p>
+        <h2 id="table-h">연도별 예상</h2>
+        <p class="t-lead">주택 가격과 구매 가능 금액이 해마다 어떻게 움직이는지 비교합니다. 두 선이 만나는 해가 목표 달성 시점입니다.</p>
       </div>
+
+      <div class="projection" id="projection">
+        <figure class="chart" id="chart">
+          <figcaption class="chart__legend" id="chartLegend">
+            <span class="chart__key chart__key--price">예상 주택 가격</span>
+            <span class="chart__key chart__key--budget">구매 가능 금액 (자산 + 대출)</span>
+            <span class="chart__key chart__key--asset" id="chartKeyAsset" hidden>예상 자산</span>
+          </figcaption>
+          <div class="chart__canvas" id="chartCanvas">
+            <p class="chart__empty" id="chartEmpty">계산하면 연도별 추이 그래프가 여기에 그려집니다.</p>
+          </div>
+          <p class="chart__readout" id="chartReadout" aria-hidden="true" hidden></p>
+        </figure>
+      </div>
+
       <div class="table-frame" id="tableFrame" role="region" aria-labelledby="table-caption" tabindex="0">
         <table class="year-table">
-          <caption id="table-caption">연도별 예상 주택 가격, 예상 자산, 부족 금액</caption>
+          <caption id="table-caption">연도별 예상 주택 가격, 예상 자산, 대출 포함 구매 가능 금액, 부족 금액</caption>
           <thead>
             <tr>
               <th scope="col">연차</th>
               <th scope="col">예상 주택 가격</th>
               <th scope="col">예상 자산</th>
+              <th scope="col">구매 가능 금액<span class="year-table__sub">대출 포함</span></th>
               <th scope="col">부족 금액</th>
             </tr>
           </thead>
           <tbody id="yearTableBody">
-            <tr class="year-table__empty"><td colspan="4">아직 계산하지 않았습니다. 위의 계산기에서 계산하기를 누르면 표가 채워집니다.</td></tr>
+            <tr class="year-table__empty"><td colspan="5">아직 계산하지 않았습니다. 위의 계산기에서 계산하기를 누르면 표가 채워집니다.</td></tr>
           </tbody>
         </table>
       </div>

@@ -198,7 +198,42 @@ button, input, a { touch-action: manipulation; }
 .gu-legend__swatch { width: 24px; height: 12px; border: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .gu-map__area { transition: none; } }
 
-/* ===== 3. 연도별 표 ===== */
+/* ===== 3. 연도별 예상: 선 그래프 ===== */
+.projection { margin-bottom: var(--s-7); }
+.chart { margin: 0; position: relative; }
+.chart__legend { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-6); margin-bottom: var(--s-4); font-size: 14px; color: var(--ink); }
+.chart__key { display: inline-flex; align-items: center; gap: var(--s-2); }
+.chart__key[hidden] { display: none; }
+/* 범례의 선 모양: 색과 함께 굵기·점선으로도 구분 */
+.chart__key::before { content: ""; width: 24px; height: 0; border-top: 2px solid; }
+.chart__key--price::before { border-color: var(--ink); }
+.chart__key--budget::before { border-color: var(--p-accent); border-top-width: 3px; }
+.chart__key--asset::before { border-color: var(--p-accent); border-top-style: dashed; }
+.chart__canvas { position: relative; min-height: 240px; }
+.chart__svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart__empty {
+  margin: 0; min-height: 240px; display: grid; place-items: center;
+  border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong);
+  font-size: var(--t-body); color: var(--ink); text-align: center; padding: 0 var(--s-5);
+}
+.chart__grid { stroke: var(--line); stroke-width: 1; }
+.chart__tick { font: 400 13px var(--font-text); fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart__line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.chart__line--price { stroke: var(--ink); stroke-width: 2; }
+.chart__line--budget { stroke: var(--p-accent); stroke-width: 3; }
+.chart__line--asset { stroke: var(--p-accent); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.chart__goal-line { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart__goal-dot { fill: var(--p-accent); stroke: #ffffff; stroke-width: 2; }
+.chart__goal-text { font: 500 13px var(--font-text); fill: var(--ink); }
+.chart__cursor { stroke: var(--muted); stroke-width: 1; }
+.chart__readout {
+  margin: var(--s-3) 0 0; min-height: 20px;
+  font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.chart__readout[hidden] { display: block; visibility: hidden; }   /* 자리는 유지해 아래 표가 흔들리지 않게 */
+
+/* ===== 3-2. 연도별 표 ===== */
+.year-table__sub { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 /* 표가 비어 있어도 같은 높이를 유지해 화면이 흔들리지 않게 합니다 */
 .table-frame {
   height: 520px;
