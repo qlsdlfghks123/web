@@ -276,11 +276,37 @@
     <div class="wrap">
       <div class="section-head">
         <h2 id="table-h">연도별 예상</h2>
-        <p class="t-lead">주택 가격과 구매 가능 금액이 해마다 어떻게 움직이는지 비교합니다. 두 선이 만나는 해가 목표 달성 시점입니다.</p>
+        <p class="t-lead">주택 가격과 구매 가능 금액이 해마다 어떻게 움직이는지 비교합니다. 두 선이 만나는 해가 목표 달성 시점이며, 조건을 바꾸면 바로 다시 그립니다.</p>
       </div>
 
-      <div class="projection" id="projection">
-        <figure class="chart" id="chart">
+      <div class="projection grid" id="projection">
+        <div class="sim span-4" id="sim">
+          <h3 class="sim__title">조건 바꿔 보기</h3>
+          <p class="sim__intro" id="simIntro">먼저 위 계산기에서 계산하면 슬라이더로 조건을 바꿔 볼 수 있습니다.</p>
+          <div class="sim__control">
+            <div class="sim__row"><label for="simMonthly">월 저축액</label><output class="sim__value" id="simMonthlyOut" for="simMonthly">-</output></div>
+            <input class="sim__range" type="range" id="simMonthly" data-field="monthlySaving" min="0" max="1000" step="10" value="0" disabled>
+            <div class="sim__scale" aria-hidden="true"><span id="simMonthlyMin">-</span><span id="simMonthlyMax">-</span></div>
+          </div>
+          <div class="sim__control">
+            <div class="sim__row"><label for="simRise">연 주택 가격 상승률</label><output class="sim__value" id="simRiseOut" for="simRise">-</output></div>
+            <input class="sim__range" type="range" id="simRise" data-field="riseRate" min="0" max="10" step="0.1" value="0" disabled>
+            <div class="sim__scale" aria-hidden="true"><span id="simRiseMin">-</span><span id="simRiseMax">-</span></div>
+          </div>
+          <div class="sim__control">
+            <div class="sim__row"><label for="simReturn">연 저축 수익률</label><output class="sim__value" id="simReturnOut" for="simReturn">-</output></div>
+            <input class="sim__range" type="range" id="simReturn" data-field="returnRate" min="0" max="10" step="0.1" value="0" disabled>
+            <div class="sim__scale" aria-hidden="true"><span id="simReturnMin">-</span><span id="simReturnMax">-</span></div>
+          </div>
+          <div class="sim__compare" id="simCompare" hidden>
+            <p class="sim__label">마지막으로 계산한 조건 대비</p>
+            <p class="sim__delta" id="simDelta"></p>
+            <p class="sim__base" id="simBase"></p>
+            <button class="btn btn--secondary" type="button" id="simReset">기준 조건으로 되돌리기</button>
+          </div>
+          <p class="sr-only" id="simStatus" role="status"></p>
+        </div>
+        <figure class="chart span-8" id="chart">
           <figcaption class="chart__legend" id="chartLegend">
             <span class="chart__key chart__key--price">예상 주택 가격</span>
             <span class="chart__key chart__key--budget">구매 가능 금액 (자산 + 대출)</span>

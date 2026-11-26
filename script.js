@@ -258,11 +258,12 @@ function showStateArt(state) {
   });
 }
 
-// 계산 결과를 결과 카드에 표시합니다.
-function renderResult(result) {
+// 계산 결과를 결과 카드에 표시합니다. live가 false면(슬라이더를 끄는 중) 읽어 주기와 모션을 잠시 멈춥니다.
+function renderResult(result, live) {
   const card = document.getElementById('resultCard');
   const message = getResultMessage(result);
 
+  document.getElementById('resultBody').setAttribute('aria-live', live === false ? 'off' : 'polite');
   card.dataset.state = result.status;
   showStateArt(result.status);
   document.getElementById('resultLabel').textContent = message.status;
@@ -273,7 +274,7 @@ function renderResult(result) {
   renderStatement(result, message.basis);
   document.getElementById('resultActions').hidden = false;
 
-  playResultUpdate();
+  if (live !== false) playResultUpdate();
 }
 
 // 결과가 바뀔 때 결과 글자를 한 번 부드럽게 나타냅니다. 모션 감소 설정이면 건너뜁니다.
@@ -489,6 +490,120 @@ function redrawChartOnResize() {
   if (lastChart) renderProjectionChart(lastChart.result, lastChart.values);
 }
 
+// ===== 3-3. 실시간 시뮬레이션 (슬라이더) =====
+// 슬라이더는 계산기 입력칸 값을 직접 바꾸고 같은 runCalculation()으로 다시 계산합니다.
+
+const SIM_CONTROLS = [
+  { id: 'simMonthly', field: 'monthlySaving', max: 1000, step: 10 },
+  { id: 'simRise', field: 'riseRate', max: 10, step: 0.1 },
+  { id: 'simReturn', field: 'returnRate', max: 10, step: 0.1 }
+];
+let baseline = null;                                   // 마지막으로 직접 계산한 결과와 조건
+
+// 슬라이더 값을 화면용 글자로 바꿉니다. 월 저축액은 "300만원", 비율은 "3.0%"
+function formatSimValue(control, value) {
+  return control.field === 'monthlySaving' ? formatMoney(value) : Number(value).toFixed(1) + '%';
+}
+
+// 슬라이더 옆 값 글자와 보조 기술용 설명(aria-valuetext)을 갱신합니다.
+function updateSliderLabel(control, value) {
+  const text = formatSimValue(control, value);
+  document.getElementById(control.id + 'Out').textContent = text;
+  document.getElementById(control.id).setAttribute('aria-valuetext', text);
+}
+
+// 계산기 값에 맞춰 슬라이더 위치와 최대값을 맞추고 켭니다. 입력값이 기본 최대보다 크면 범위를 늘립니다.
+function syncSliders(values) {
+  SIM_CONTROLS.forEach(function (control) {
+    const slider = document.getElementById(control.id);
+    const value = values[control.field];
+    const max = Math.max(control.max, Math.ceil((value * 1.5) / (control.step * 10)) * control.step * 10);
+    slider.max = String(max);
+    slider.value = String(value);
+    slider.disabled = false;
+    updateSliderLabel(control, value);
+    document.getElementById(control.id + 'Min').textContent = formatSimValue(control, 0);
+    document.getElementById(control.id + 'Max').textContent = formatSimValue(control, max);
+  });
+  document.getElementById('simIntro').textContent = '슬라이더를 움직이면 위 결과와 그래프, 표가 바로 바뀝니다.';
+}
+
+// 직접 계산한 조건을 비교 기준으로 저장하고 슬라이더를 그 값에 맞춥니다.
+function setBaseline(result, values) {
+  baseline = { result: result, values: Object.assign({}, values) };
+  syncSliders(values);
+}
+
+// 기준 대비 바뀐 기간을 문장으로 만듭니다. tone: 'better'(단축) / 'worse'(증가) / 'same'
+function getYearsDiffText(base, current) {
+  const baseOk = base.status !== 'impossible';
+  const currentOk = current.status !== 'impossible';
+  if (baseOk && currentOk) {
+    const diff = current.years - base.years;
+    if (diff < 0) return { text: (-diff) + '년 단축', tone: 'better' };
+    if (diff > 0) return { text: diff + '년 증가', tone: 'worse' };
+    return { text: '변화 없음', tone: 'same' };
+  }
+  if (!baseOk && currentOk) return { text: '50년 안에 달성 가능해짐', tone: 'better' };
+  if (baseOk && !currentOk) return { text: '50년 안에 달성하기 어려워짐', tone: 'worse' };
+  return { text: '여전히 50년 초과', tone: 'same' };
+}
+
+// 소요 기간을 짧은 글자로: "약 18년", "0년", "50년 초과"
+function getYearsLabel(result) {
+  if (result.status === 'impossible') return MAX_YEARS + '년 초과';
+  return result.status === 'already' ? '0년' : '약 ' + result.years + '년';
+}
+
+// 비교 영역(기준 대비 단축·증가)을 그립니다.
+function renderSimCompare(current) {
+  if (!baseline) return;
+  const diff = getYearsDiffText(baseline.result, current);
+  const delta = document.getElementById('simDelta');
+  delta.textContent = diff.text;
+  delta.dataset.tone = diff.tone;
+  document.getElementById('simBase').textContent = '기준 ' + getYearsLabel(baseline.result) + ' → 현재 ' + getYearsLabel(current);
+  document.getElementById('simCompare').hidden = false;
+}
+
+// 슬라이더를 움직이는 동안: 계산기 칸 값을 바꾸고 조용히(읽기·포커스 이동 없이) 다시 계산합니다.
+function handleSliderInput(event) {
+  const control = SIM_CONTROLS.find(function (c) { return c.id === event.target.id; });
+  if (!control) return;
+  const value = Number(event.target.value);
+  setFieldValue(control.field, control.step < 1 ? value.toFixed(1).replace(/\.0$/, '') : value);
+  updateSliderLabel(control, value);
+  runCalculation({ moveFocus: false, live: false, baseline: false });
+}
+
+// 슬라이더를 놓으면 바뀐 결과를 한 번만 읽어 줍니다.
+function handleSliderChange() {
+  const delta = document.getElementById('simDelta').textContent;
+  const years = document.getElementById('resultTitle').textContent;
+  document.getElementById('simStatus').textContent = '예상 소요 기간 ' + years + ', 기준 대비 ' + delta;
+  document.getElementById('resultBody').setAttribute('aria-live', 'polite');   // 다음 계산부터 다시 읽어 줌
+}
+
+// "기준 조건으로 되돌리기": 마지막으로 계산한 값으로 칸과 슬라이더를 돌려놓습니다.
+function handleSimReset() {
+  if (!baseline) return;
+  SIM_CONTROLS.forEach(function (control) {
+    setFieldValue(control.field, baseline.values[control.field]);
+  });
+  runCalculation({ moveFocus: false, baseline: true });
+  document.getElementById('simStatus').textContent = '기준 조건으로 되돌렸습니다. 예상 소요 기간 ' + getYearsLabel(baseline.result);
+}
+
+// 초기화 버튼: 기준과 슬라이더를 처음 상태로 되돌립니다.
+function clearSimulation() {
+  baseline = null;
+  SIM_CONTROLS.forEach(function (control) {
+    document.getElementById(control.id).disabled = true;
+  });
+  document.getElementById('simCompare').hidden = true;
+  document.getElementById('simIntro').textContent = '먼저 위 계산기에서 계산하면 슬라이더로 조건을 바꿔 볼 수 있습니다.';
+}
+
 // ===== 4. 저장과 복원 =====
 
 // 마지막 입력값을 localStorage에 저장합니다. 저장소를 쓸 수 없으면 조용히 넘어갑니다.
@@ -527,20 +642,24 @@ function clearLastInput() {
 
 // ===== 5. 실행 흐름 =====
 
-// 검증 → 계산 → 결과와 표 표시 → 저장 순서로 실행합니다. 계산 결과(오류면 null)를 돌려줍니다.
-function runCalculation() {
+// 검증 → 계산 → 결과·표·그래프 표시 → 저장 순서로 실행합니다. 계산 결과(오류면 null)를 돌려줍니다.
+// options: moveFocus(오류 칸으로 포커스), live(스크린리더에 바로 읽힘), baseline(시뮬레이션 기준으로 삼음)
+function runCalculation(options) {
+  const opts = Object.assign({ moveFocus: true, live: true, baseline: true }, options);
   const status = document.getElementById('formStatus');
   const check = validateInputs();
 
   if (!check.isValid) {                                // 분기: 입력 오류 - 계산하지 않음
     status.textContent = '입력값 ' + check.errorCount + '곳을 확인하세요.';
-    check.firstInvalid.focus();
+    if (opts.moveFocus) check.firstInvalid.focus();
     return null;
   }
   const result = calculateYears(check.values);
-  renderResult(result);
+  renderResult(result, opts.live);
   renderYearTable(result);
   renderProjectionChart(result, check.values);
+  if (opts.baseline) setBaseline(result, check.values); // 분기: 사용자가 직접 계산한 조건 = 비교 기준
+  renderSimCompare(result);
   saveLastInput(check.raw);
   status.textContent = '';
   return result;
@@ -549,6 +668,11 @@ function runCalculation() {
 // "계산하기" 버튼(폼 제출) 처리
 function handleSubmit(event) {
   event.preventDefault();                              // 페이지 새로고침 막기
+  runCalculation();
+}
+
+// "다시 계산" 버튼: 입력을 그대로 두고 다시 계산합니다.
+function handleRecalc() {
   runCalculation();
 }
 
@@ -563,6 +687,7 @@ function resetForm() {
   renderEmptyResult();
   renderTableMessage('아직 계산하지 않았습니다. 위의 계산기에서 계산하기를 누르면 표가 채워집니다.');
   renderChartMessage('계산하면 연도별 추이 그래프가 여기에 그려집니다.');
+  clearSimulation();
   clearLastInput();
   clearGuSelection();
   document.getElementById('formStatus').textContent = '입력과 결과를 초기화했습니다.';
@@ -715,7 +840,13 @@ function watchImages() {
 function init() {
   document.getElementById('calcForm').addEventListener('submit', handleSubmit);
   document.getElementById('calcForm').addEventListener('input', handleFieldInput);
-  document.getElementById('recalcButton').addEventListener('click', runCalculation);
+  document.getElementById('recalcButton').addEventListener('click', handleRecalc);
+  SIM_CONTROLS.forEach(function (control) {
+    const slider = document.getElementById(control.id);
+    slider.addEventListener('input', handleSliderInput);
+    slider.addEventListener('change', handleSliderChange);
+  });
+  document.getElementById('simReset').addEventListener('click', handleSimReset);
   document.getElementById('resetButton').addEventListener('click', resetForm);
   watchImages();
   initGuMap();
