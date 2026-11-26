@@ -465,6 +465,11 @@ function drawShortfallArea(svg, f, series) {
   svg.appendChild(createSvgEl('polygon', { class: 'chart__gap', points: top.concat(bottom).join(' ') }));
 }
 
+// 글자 폭을 대략 계산합니다. (한글 약 14px, 숫자·기호 약 8px)
+function estimateTextWidth(text) {
+  return [...text].reduce(function (sum, ch) { return sum + (/[가-힣]/.test(ch) ? 14 : 8); }, 0);
+}
+
 // 목표 달성 지점: 수직선 + 링 마커 + 연도·기간·가격 글자. variant 'base'는 기준 조건(회색 점선)
 function drawGoalMarker(svg, f, point, variant) {
   const x = f.x(point.year);
@@ -480,8 +485,9 @@ function drawGoalMarker(svg, f, point, variant) {
     svg.appendChild(createSvgEl('circle', { class: 'chart__goal-ring', cx: x, cy: y, r: 9 }));
     svg.appendChild(createSvgEl('circle', { class: 'chart__goal-dot', cx: x, cy: y, r: 4 }));
   }
-  const width = Math.max.apply(null, lines.map(function (t) { return t.length * 13; })) + 12;
-  svg.appendChild(createSvgEl('rect', { class: 'chart__goal-bg', x: toLeft ? tx - width + 6 : tx - 6, y: ty - 15, width: width, height: lines.length * 20 + 6 }));
+  const width = Math.max.apply(null, lines.map(estimateTextWidth)) + 12;
+  const rectX = Math.max(f.pad.left, toLeft ? tx - width + 6 : tx - 6);   // 축 글자를 가리지 않게 그래프 안쪽으로
+  svg.appendChild(createSvgEl('rect', { class: 'chart__goal-bg', x: rectX, y: ty - 15, width: width, height: lines.length * 20 + 6 }));
   lines.forEach(function (text, i) {
     svg.appendChild(createSvgEl('text', { class: i === 0 && !isBase ? 'chart__goal-text' : 'chart__goal-sub', x: tx, y: ty + i * 20, 'text-anchor': toLeft ? 'end' : 'start' }, text));
   });
@@ -644,9 +650,21 @@ function getGoalYearText(result) {
   return result.status === 'impossible' ? '' : ' (' + (BASE_YEAR + result.years) + '년)';
 }
 
+// 계산기 칸 값이 기준 조건과 모두 같은지 확인합니다.
+function isAtBaseline() {
+  return FIELDS.every(function (field) {
+    const value = parseNumber(document.getElementById(field.id).value);
+    return (value === null ? 0 : value) === baseline.values[field.id];
+  });
+}
+
 // 비교 영역(기준 대비 단축·증가)을 그립니다.
 function renderSimCompare(current) {
   if (!baseline) return;
+  if (isAtBaseline()) {                                // 분기: 아직 조건을 바꾸지 않음 → 비교 숨김
+    document.getElementById('simCompare').hidden = true;
+    return;
+  }
   const diff = getYearsDiffText(baseline.result, current);
   const delta = document.getElementById('simDelta');
   delta.textContent = diff.text;

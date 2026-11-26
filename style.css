@@ -58,7 +58,7 @@ body { word-break: keep-all; overflow-wrap: break-word; }
   font-size: 15px; color: var(--muted); pointer-events: none;
 }
 /* 금액의 한글 단위(실시간) 또는 입력 안내. 높이를 고정해 글자가 바뀌어도 아래 칸이 움직이지 않게 */
-.field__hint { margin: 0; min-height: 20px; font-size: 13px; line-height: 20px; color: var(--muted); }
+.field__hint { margin: 0; min-height: 22px; font-size: 14px; line-height: 22px; color: var(--muted); }
 .field__hint.is-amount { color: var(--ink); font-variant-numeric: tabular-nums; }
 .calc-form .btn-row { margin-top: var(--s-3); }
 .calc-form .btn-row .btn { min-width: 120px; }
@@ -147,7 +147,7 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 /* 금액 명세: 카드 안 카드 대신 가는 선으로 나눈 행 목록 */
 .result-statement { margin-top: var(--s-4); }
 .result-statement[hidden] { display: none; }
-.result-statement__caption { margin: 0 0 var(--s-2); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.result-statement__caption { margin: 0 0 var(--s-2); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .result-statement__list { margin: 0; border-top: 1px solid var(--line-strong); }
 .result-statement__row {
   display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4);
@@ -155,7 +155,7 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 }
 .result-statement__row dt { font-size: 15px; color: var(--ink); }
 .result-statement__row dd { margin: 0; font-size: 16px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
-.result-statement__note { margin-left: 6px; font-size: 13px; color: var(--muted); }
+.result-statement__note { margin-left: 6px; font-size: 14px; color: var(--muted); }
 .result-statement__row--total { border-bottom-color: var(--line-strong); }
 .result-statement__row--total dt, .result-statement__row--total dd { font-weight: 500; }
 .result-statement__row--total dd { font-size: 18px; }
@@ -197,7 +197,7 @@ button, input, a { touch-action: manipulation; }
 /* 선택한 구: 색과 함께 굵은 테두리, 체크 표시 글자로도 구분 */
 .gu-btn[aria-pressed="true"] { border: 2px solid var(--p-accent); padding: 7px 9px; background: #eef2fd; }
 .gu-btn[aria-pressed="true"] .gu-btn__name { color: var(--p-accent); }
-.gu-btn[aria-pressed="true"] .gu-btn__name::after { content: " ✓ 선택"; font-size: 13px; }
+.gu-btn[aria-pressed="true"] .gu-btn__name::after { content: " ✓ 선택"; font-size: 14px; }
 .gu-btn[aria-pressed="true"] .gu-btn__price { color: var(--ink); }
 .gu-btn.is-hover { border-color: var(--p-accent); }
 .gu-list li[hidden] { display: none; }
@@ -232,7 +232,7 @@ button, input, a { touch-action: manipulation; }
 .gu-detail__row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4); padding: 10px 0; border-bottom: 1px solid var(--line); }
 .gu-detail__row dt { font-size: 15px; }
 .gu-detail__row dd { margin: 0; text-align: right; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.gu-detail__count { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.gu-detail__count { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
 .gu-status { margin: var(--s-3) 0 0; font-size: var(--t-body); line-height: 1.6; color: var(--ink); }
 .gu-status:empty { display: none; }
 .gu-status .link { margin-left: var(--s-1); }
@@ -271,7 +271,7 @@ button, input, a { touch-action: manipulation; }
 .sim__row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); }
 .sim__row label { font-size: 15px; font-weight: 500; }
 .sim__value { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink); }
-.sim__scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sim__scale { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* 슬라이더: 44px 높이의 누를 수 있는 영역, 가는 트랙, 브랜드 색 손잡이 */
 .sim__range { width: 100%; height: 44px; margin: 0; background: transparent; accent-color: var(--p-accent); cursor: pointer; }
 .sim__range:disabled { cursor: not-allowed; opacity: .45; }
@@ -310,7 +310,7 @@ button, input, a { touch-action: manipulation; }
 }
 .chart__grid { stroke: var(--line); stroke-width: 1; }
 .chart__tick { font: 400 14px var(--font-text); fill: #4d4d4d; font-variant-numeric: tabular-nums; }
-.chart__tick-sub { font-size: 13px; fill: var(--muted); }
+.chart__tick-sub { font-size: 14px; fill: var(--muted); }
 .chart__line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 /* 주택 가격(검정 실선 2px)과 구매 가능 금액(파랑 실선 3.5px)을 색·굵기 두 가지로 구분 */
 .chart__line--price { stroke: var(--ink); stroke-width: 2; }
@@ -333,7 +333,7 @@ button, input, a { touch-action: manipulation; }
 .chart__readout[hidden] { display: block; visibility: hidden; }   /* 자리는 유지해 아래 표가 흔들리지 않게 */
 
 /* ===== 3-2. 연도별 표 ===== */
-.year-table__sub { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.year-table__sub { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
 /* 표는 최대 480px까지 보이고 나머지는 틀 안에서 스크롤 */
 .table-frame {
   max-height: 480px;
@@ -361,6 +361,14 @@ button, input, a { touch-action: manipulation; }
 .year-table .is-goal > * { background: #e8eefc; font-weight: 500; }
 .year-table__empty td { padding: var(--s-8) var(--s-5); text-align: left; vertical-align: top; color: var(--ink); }
 
+/* ===== 4. 계산 방식: 단계 4개를 한 줄로, 그 아래 고정 숫자와 유의사항 ===== */
+.method-steps.span-12 { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gutter); }
+.method-side.span-12 { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--s-8); align-items: start; padding-top: var(--s-5); }
+@media (max-width: 1023px) {
+  .method-steps.span-12 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .method-side.span-12 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639px) { .method-steps.span-12 { grid-template-columns: minmax(0, 1fr); } }
 /* ===== 3. 계산 방식 ===== */
 .method-grid { row-gap: var(--s-7); align-items: start; }
 .method-steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: var(--s-5); }
@@ -389,7 +397,7 @@ button, input, a { touch-action: manipulation; }
 /* 키트 기본값(섹션 = 정확히 한 화면/두 화면)은 내용보다 큰 빈 공간을 만들어,
    첫 화면 외 모든 섹션과 푸터를 내용 높이 + 같은 위아래 여백(데스크톱 112px, 휴대폰 72px)으로 맞춥니다 */
 :root {
-  --section-space: 112px;
+  --section-space: 96px;
   --t-h2: clamp(28px, 1.1vw + 20px, 40px);           /* 섹션 제목 한 가지 크기 */
 }
 body > main > section.section:not(.hero),
@@ -431,7 +439,7 @@ main > .calc-hero { height: auto; min-height: 100vh; min-height: 100svh; overflo
 }
 /* 휴대폰: 한 열, 버튼 가득 채우기 */
 @media (max-width: 639px) {
-  :root { --section-space: 72px; }
+  :root { --section-space: 64px; }
   .closing__cta.close--row { flex-direction: column; align-items: stretch; }
   .close-row__actions .btn { flex: 1 1 100%; }
   .calc-form { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); margin-top: var(--s-4); }
