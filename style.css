@@ -1,0 +1,273 @@
+/*
+  내 집 마련 기간 계산기 - 페이지 전용 CSS (직접 작성)
+  기본 토큰, 그리드, 버튼, 헤더, 푸터는 assets/system.css(스킬 키트)를 그대로 씁니다.
+  여기에는 계산기 입력, 결과 카드, 연도별 표, 계산 방식처럼 이 앱에만 있는 부분만 적습니다.
+*/
+
+/* 한글 글꼴: 프로젝트 안의 Pretendard(SIL OFL, fonts/LICENSE.txt) 400과 500 두 굵기만 씁니다.
+   파일을 못 불러오면 Noto Sans KR, 맑은 고딕 같은 설치 글꼴로 대신 표시됩니다 */
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/Pretendard-Regular.subset.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Pretendard";
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/Pretendard-Medium.subset.woff2") format("woff2");
+}
+
+/* 한국어는 단어 단위로 줄바꿈해야 읽기 쉽습니다 */
+body { word-break: keep-all; overflow-wrap: break-word; }
+
+/* 금액과 연도는 자릿수가 세로로 맞도록 탭 숫자 */
+.calc-form input,
+.result-card,
+.year-table,
+.t-stat { font-variant-numeric: tabular-nums; }
+
+/* ===== 1. 계산기 (첫 화면) ===== */
+/* h1은 섹션 제목(h2)보다 항상 크게 */
+.calc-hero .hero-copy > h1 { font-size: clamp(38px, 3vw + 18px, 62px); line-height: 1.1; }
+.calc-hero .hero__lead { font-size: var(--t-body); line-height: 1.6; max-width: 46ch; }
+
+/* 입력 폼: 데스크톱 2열, 휴대폰 1열 */
+.calc-form {
+  --error: color-mix(in oklab, #d92d20 72%, var(--ink));
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4) var(--s-5);
+  margin-top: var(--s-6);
+}
+.calc-form > :is(.calc-form__unit, .btn-row, .form__status) { grid-column: 1 / -1; }
+.calc-form__unit { margin: 0; font-size: var(--t-small); color: var(--muted); }
+.calc-form .field { align-content: start; }
+.calc-form .field label { font-size: var(--t-small); font-weight: 500; color: var(--ink); }
+.field__unit { color: var(--muted); font-weight: 400; }
+.calc-form .field__box input { height: 48px; font-size: 16px; }
+.calc-form .btn-row { margin-top: var(--s-2); }
+
+/* 결과 카드 */
+.card.result-card {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--p-surface);            /* 이미지가 없어도 이 색으로 카드가 보입니다 */
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.result-card__texture { position: absolute; inset: 0; z-index: -1; }
+.result-card__texture img { width: 100%; height: 100%; object-fit: cover; }
+.result-card__inner {
+  height: 100%;
+  display: flex; flex-direction: column; gap: var(--s-5);
+  padding: var(--s-7);
+}
+.result-card__art { display: flex; }
+.slot {
+  flex: none;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--r-md);
+  background: #e6ebf7;                     /* 이미지 자리표시 색상 */
+  overflow: hidden;
+}
+.slot img { width: 100%; height: 100%; object-fit: contain; }
+.slot[hidden] { display: none; }
+.slot--hero { width: min(300px, 100%); }
+.slot--state { width: 220px; }
+/* 이미지가 들어오면 자리표시 색을 없애 투명 배경 그림이 카드 위에 바로 놓이게 합니다 */
+.slot:has(img:not([hidden])) { background: transparent; }
+
+.result-card__body { display: grid; gap: var(--s-3); }
+.result-card__label {
+  justify-self: start;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--p-bg);
+  font-size: var(--t-label); font-weight: 500; color: var(--ink);
+}
+/* 상태는 색만이 아니라 글자(이미 달성, 정상 달성, 달성 불가)로도 구분합니다 */
+.result-card[data-state="achieved"] .result-card__label,
+.result-card[data-state="already"] .result-card__label { border-color: var(--p-accent); color: var(--p-accent); }
+.result-card[data-state="impossible"] .result-card__label { border-color: var(--ink); }
+.result-card__title {
+  margin: 0;
+  font-family: var(--font-display); font-weight: var(--display-weight);
+  font-size: clamp(28px, 1.4vw + 16px, 40px); line-height: 1.2; letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.result-card__text { margin: 0; max-width: 46ch; font-size: var(--t-body); line-height: 1.6; color: var(--ink); }
+.result-card__facts {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4);
+  margin: var(--s-2) 0 0; padding-top: var(--s-4); border-top: 1px solid var(--line);
+}
+.result-card__facts[hidden] { display: none; }
+.result-card__facts dt { font-size: var(--t-small); color: var(--muted); }
+.result-card__facts dd { margin: var(--s-1) 0 0; font-size: 18px; font-weight: 500; color: var(--ink); }
+.result-card__actions {
+  margin-top: auto;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5);
+}
+.result-card__actions[hidden] { display: none; }
+.result-card__actions .link { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* 결과 갱신 모션은 script.js 의 playResultUpdate()가 담당합니다 (모션 감소 설정 시 생략) */
+
+/* 터치 기기에서 두 번 탭 확대 지연 없애기 */
+button, input, a { touch-action: manipulation; }
+
+/* ===== 2. 서울 구별 실거래가 지도 ===== */
+.gu-grid { align-items: start; }
+.gu-panel { display: grid; gap: var(--s-4); }
+.gu-basis { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-5); }
+.gu-basis legend { float: left; margin-right: var(--s-2); font-size: var(--t-small); font-weight: 500; color: var(--ink); }
+.gu-basis label { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 44px; font-size: var(--t-small); cursor: pointer; }
+.gu-basis input { width: 18px; height: 18px; margin: 0; accent-color: var(--p-accent); }
+
+/* 구 버튼 목록: 데스크톱 4열 */
+.gu-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.gu-btn {
+  width: 100%; min-height: 48px; padding: 4px 8px;
+  display: grid; align-content: center; gap: 0; text-align: left;
+  border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--p-bg); color: var(--ink); cursor: pointer;
+  font: 500 14px/1.3 var(--font-text);
+  font-variant-numeric: tabular-nums;
+}
+.gu-btn__price { font-size: 13px; font-weight: 400; color: var(--muted); }
+.gu-btn:hover { border-color: var(--p-accent); }
+/* 선택한 구: 색과 함께 굵은 테두리, 체크 표시 글자로도 구분 */
+.gu-btn[aria-pressed="true"] { border: 2px solid var(--p-accent); background: #eef2fd; }
+.gu-btn[aria-pressed="true"] .gu-btn__name::after { content: " ✓"; color: var(--p-accent); }
+.gu-btn[aria-pressed="true"] .gu-btn__price { color: var(--ink); }
+.gu-status { margin: 0; min-height: 3em; font-size: var(--t-body); line-height: 1.6; color: var(--ink); }
+.gu-status .link { margin-left: var(--s-2); }
+.gu-source { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); }
+
+/* 지도: 5단계 파랑(대비 확인: 0~3단계 글자는 검정, 4단계는 흰색) */
+/* padding-top 12px: 왼쪽 첫 글자(44px 높이 가운데의 "가격 기준")와 지도 윗선을 맞춤 */
+.gu-map { display: grid; gap: var(--s-3); padding-top: 12px; }
+.gu-map__svg { display: block; width: 100%; height: auto; max-height: 460px; }
+.gu-map__area { fill: #eef2fd; stroke: #ffffff; stroke-width: 1.5; cursor: pointer; transition: fill .2s ease; }
+.gu-map__area[data-step="0"], .gu-legend__swatch[data-step="0"] { fill: #eef2fd; background: #eef2fd; }
+.gu-map__area[data-step="1"], .gu-legend__swatch[data-step="1"] { fill: #d4dffa; background: #d4dffa; }
+.gu-map__area[data-step="2"], .gu-legend__swatch[data-step="2"] { fill: #a8bdf3; background: #a8bdf3; }
+.gu-map__area[data-step="3"], .gu-legend__swatch[data-step="3"] { fill: #5f82e8; background: #5f82e8; }
+.gu-map__area[data-step="4"], .gu-legend__swatch[data-step="4"] { fill: #1a4be0; background: #1a4be0; }
+.gu-map__area:hover { stroke: var(--ink); stroke-width: 2; }
+.gu-map__area.is-selected { stroke: var(--ink); stroke-width: 3.5; }
+.gu-map__labels { pointer-events: none; }
+.gu-map__label { font: 500 14px var(--font-text); fill: var(--ink); text-anchor: middle; dominant-baseline: middle; }
+.gu-map__label[data-step="4"] { fill: #ffffff; }
+.gu-map__label.is-selected { text-decoration: underline; }
+.gu-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-2); font-size: 13px; color: var(--muted); }
+.gu-legend__swatch { width: 24px; height: 12px; border: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .gu-map__area { transition: none; } }
+
+/* ===== 3. 연도별 표 ===== */
+/* 표가 비어 있어도 같은 높이를 유지해 화면이 흔들리지 않게 합니다 */
+.table-frame {
+  height: 520px;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--p-bg);
+}
+.year-table { width: 100%; border-collapse: collapse; font-size: var(--t-body); }
+.year-table caption {
+  caption-side: top; text-align: left;
+  padding: var(--s-4) var(--s-5);
+  font-size: var(--t-small); font-weight: 500; color: var(--ink);
+}
+.year-table th,
+.year-table td { padding: 12px var(--s-5); border-bottom: 1px solid var(--line); text-align: right; }
+.year-table thead th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--p-surface);
+  font-size: var(--t-small); font-weight: 500; color: var(--ink);
+}
+.year-table :is(thead th, tbody th):first-child { text-align: left; }
+.year-table tbody th { font-weight: 500; }
+.year-table tbody tr:last-child > * { border-bottom: 0; }
+.year-table .is-goal > * { background: #e8eefc; font-weight: 500; }
+.year-table__empty td { padding: var(--s-8) var(--s-5); text-align: left; vertical-align: top; color: var(--ink); }
+/* 안내 문구만 있을 때도 표가 틀 높이를 채워 빈 상자처럼 보이지 않게 */
+.year-table:has(.year-table__empty) { height: 100%; }
+
+/* ===== 3. 계산 방식 ===== */
+.method-grid { row-gap: var(--s-7); align-items: start; }
+.method-steps { list-style: none; margin: 0; padding: 0; counter-reset: step; display: grid; gap: var(--s-5); }
+.method-steps li {
+  counter-increment: step;
+  display: grid; grid-template-columns: 48px 1fr; column-gap: var(--s-4);
+  padding-bottom: var(--s-5); border-bottom: 1px solid var(--line);
+}
+.method-steps li::before {
+  content: counter(step, decimal-leading-zero);
+  grid-row: 1 / 3;
+  font-size: var(--t-small); font-weight: 500; color: var(--p-accent);
+  font-variant-numeric: tabular-nums; padding-top: 4px;
+}
+.method-steps h3 { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.4; }
+.method-steps p { margin: var(--s-1) 0 0; font-size: var(--t-body); line-height: 1.6; }
+.method-side { display: grid; gap: var(--s-7); }
+.method-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5) var(--gutter); }
+.method-stats .stat { border-top: 1px solid var(--line); padding-top: var(--s-4); display: grid; gap: var(--s-2); align-content: start; }
+.method-stats .t-stat { margin: 0; }
+.method-stats .t-small { margin: 0; }
+.disclaimer { margin: 0; max-width: 46ch; font-size: var(--t-body); line-height: 1.6; color: var(--ink); }
+.disclaimer strong { font-weight: 500; }
+
+/* ===== 푸터 ===== */
+/* 링크와 하단 문구를 없앴으므로 푸터는 "다시 계산" 버튼 블록 높이만큼만 차지합니다
+   (키트 기본값은 한 화면 높이) */
+body > footer.closing { height: auto; min-height: 0; padding-bottom: var(--s-10); }
+body > footer.closing > .wrap { height: auto; }
+
+/* ===== 반응형 ===== */
+/* 첫 화면(계산기)은 최소 한 화면 높이이고, 창이 낮아 내용이 더 길면 내용만큼 늘어납니다.
+   (키트 기본값은 정확히 한 화면 + 넘치는 부분 잘라내기라서 낮은 창에서 버튼이 잘렸습니다) */
+main > .calc-hero { height: auto; min-height: 100vh; min-height: 100svh; overflow: visible; }
+
+/* 태블릿: 구 목록 다음에 지도가 쌓여 지도 섹션은 두 화면 높이 */
+@media (min-width: 640px) and (max-width: 1023px) { #map { --h: 2; } }
+
+/* 태블릿: 입력 폼 다음에 결과 카드가 쌓입니다 */
+@media (max-width: 1023px) {
+  .result-card { height: auto; }
+  .calc-hero .hero-copy > h1 { font-size: clamp(32px, 4vw + 12px, 48px); }
+}
+/* 휴대폰: 한 열, 버튼 가득 채우기 */
+@media (max-width: 639px) {
+  .calc-form { grid-template-columns: minmax(0, 1fr); gap: var(--s-2); margin-top: var(--s-4); }
+  .calc-form .field { gap: 4px; }
+  .method-stats { grid-template-columns: minmax(0, 1fr); }
+  .calc-form .btn-row .btn { flex: 1 1 100%; }
+  .result-card__inner { padding: var(--s-5); }
+  .slot--hero { width: min(220px, 100%); }
+  .slot--state { width: 128px; }
+  .result-card__facts { grid-template-columns: minmax(0, 1fr); }
+  .result-card__actions .btn { flex: 1 1 100%; }
+  .table-frame { height: 56svh; }
+  .gu-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gu-map__labels { display: none; }        /* 휴대폰에서는 지도 글자가 13px보다 작아져 숨기고 목록으로 안내 */
+  .year-table { font-size: var(--t-small); }
+  .year-table th, .year-table td { padding: 10px var(--s-3); }
+  .year-table caption { padding: var(--s-3); }
+  .method-steps li { grid-template-columns: 36px 1fr; }
+}
+/* 320px처럼 아주 좁은 화면: 로고 글자를 줄여 메뉴 버튼이 화면 밖으로 밀리지 않게 */
+@media (max-width: 400px) {
+  .nav__logo { font-size: 16px; gap: 8px; }
+  .nav:not(.is-open) .nav__bar .nav__actions { display: none; }   /* 폼이 바로 아래에 있어 헤더 버튼 생략(메뉴를 열면 보임) */
+  .nav:not(.is-open) .nav__bar .nav__toggle { margin-left: auto; }
+  .calc-hero .hero-copy > h1 { font-size: 34px; }
+}

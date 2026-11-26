@@ -1,0 +1,465 @@
+/*
+  내 집 마련 기간 계산기 - 핵심 기능 (직접 작성)
+  계산, 검증, 렌더링, 저장은 모두 이 파일의 함수가 처리합니다.
+  assets/ 폴더의 스킬 키트 스크립트는 화면 연출(호버, 진입 모션)에만 쓰입니다.
+*/
+'use strict';
+
+// ===== 상수 =====
+const MAX_YEARS = 50;                          // 최대 계산 기간(년)
+const STORAGE_KEY = 'homeCalc.lastInput';      // localStorage 저장 키
+
+// 입력 칸 정보: id, 오류 문구에 쓸 이름(을/은 조사 포함), 필수 여부
+const FIELDS = [
+  { id: 'currentAsset', obj: '현재 보유 자산을', subj: '현재 보유 자산은', required: true },
+  { id: 'monthlySaving', obj: '월 저축액을', subj: '월 저축액은', required: true },
+  { id: 'targetPrice', obj: '목표 주택 가격을', subj: '목표 주택 가격은', required: true },
+  { id: 'loanAmount', obj: '대출 가능 금액을', subj: '대출 가능 금액은', required: false },
+  { id: 'riseRate', obj: '연 주택 가격 상승률을', subj: '연 주택 가격 상승률은', required: true },
+  { id: 'returnRate', obj: '연 저축 수익률을', subj: '연 저축 수익률은', required: true }
+];
+
+// ===== 1. 입력 검증 =====
+
+// 입력 문자열을 숫자로 바꿉니다. 빈 값이면 null, 숫자가 아니면 NaN을 돌려줍니다.
+function parseNumber(text) {
+  const cleaned = text.trim().replace(/,/g, '');   // 앞뒤 공백과 천 단위 쉼표 제거
+  if (cleaned === '') return null;                 // 분기: 빈 값
+  if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return NaN; // 분기: 숫자 형식이 아님
+  return Number(cleaned);
+}
+
+// 한 칸의 값을 검사해 오류 문구를 돌려줍니다. 문제가 없으면 빈 문자열입니다.
+function getFieldError(field, value) {
+  if (value === null) {
+    return field.required ? field.obj + ' 입력하세요.' : '';   // 선택 항목은 빈 값 허용
+  }
+  if (Number.isNaN(value)) return field.subj + ' 숫자로 입력하세요. 예: 5000';
+  if (value < 0) return field.subj + ' 0 이상으로 입력하세요.';
+  if (field.id === 'targetPrice' && value <= 0) return '목표 주택 가격은 0보다 크게 입력하세요.';
+  return '';
+}
+
+// 칸 아래에 오류 문구를 보이고 aria-invalid로 칸과 오류를 연결합니다.
+function showFieldError(input, message) {
+  const error = document.getElementById(input.id + '-err');
+  input.setAttribute('aria-invalid', 'true');
+  error.textContent = message;
+  error.hidden = false;
+}
+
+// 칸의 오류 표시를 지웁니다.
+function clearFieldError(input) {
+  const error = document.getElementById(input.id + '-err');
+  input.removeAttribute('aria-invalid');
+  error.textContent = '';
+  error.hidden = true;
+}
+
+// 모든 입력을 검사합니다. 결과: { isValid, values, raw, errorCount, firstInvalid }
+function validateInputs() {
+  const values = {};
+  const raw = {};
+  let errorCount = 0;
+  let firstInvalid = null;
+
+  FIELDS.forEach(function (field) {
+    const input = document.getElementById(field.id);
+    const value = parseNumber(input.value);
+    const message = getFieldError(field, value);
+    raw[field.id] = input.value.trim();
+    clearFieldError(input);
+
+    if (message) {                       // 분기: 오류가 있는 칸
+      showFieldError(input, message);
+      errorCount += 1;
+      if (!firstInvalid) firstInvalid = input;
+    } else {                             // 분기: 통과한 칸 (선택 항목 빈 값은 0)
+      values[field.id] = value === null ? 0 : value;
+    }
+  });
+
+  return { isValid: errorCount === 0, values: values, raw: raw, errorCount: errorCount, firstInvalid: firstInvalid };
+}
+
+// ===== 2. 계산 =====
+
+// 연 단위로 반복하며 목표 달성 연도를 찾습니다. 결과: { status, years, price, asset, loan, rows }
+function calculateYears(values) {
+  const rise = values.riseRate / 100;
+  const rate = values.returnRate / 100;
+  const loan = values.loanAmount;
+  let price = values.targetPrice;
+  let asset = values.currentAsset;
+  const rows = [];
+
+  // 분기: 시작 시점에 이미 달성
+  if (asset + loan >= price) {
+    return { status: 'already', years: 0, price: price, asset: asset, loan: loan, rows: rows };
+  }
+
+  for (let year = 1; year <= MAX_YEARS; year++) {
+    price = price * (1 + rise);                              // 주택 가격 상승
+    asset = asset * (1 + rate) + values.monthlySaving * 12;   // 수익률 적용 후 1년치 저축 더하기
+    const shortage = Math.max(0, price - (asset + loan));
+    rows.push({ year: year, price: price, asset: asset, shortage: shortage });
+
+    // 분기: 자산 + 대출 가능 금액이 주택 가격 이상이면 그 해로 확정
+    if (asset + loan >= price) {
+      return { status: 'achieved', years: year, price: price, asset: asset, loan: loan, rows: rows };
+    }
+  }
+  // 분기: 50년 안에 달성하지 못함
+  return { status: 'impossible', years: null, price: price, asset: asset, loan: loan, rows: rows };
+}
+
+// 만원 단위 금액을 "3억 2,000만원" 형태의 글자로 바꿉니다.
+function formatMoney(manwon) {
+  const total = Math.round(manwon);
+  const eok = Math.floor(total / 10000);
+  const man = total % 10000;
+  if (total === 0) return '0원';
+  if (eok === 0) return man.toLocaleString('ko-KR') + '만원';   // 1억 미만
+  if (man === 0) return eok.toLocaleString('ko-KR') + '억원';    // 딱 떨어지는 억
+  return eok.toLocaleString('ko-KR') + '억 ' + man.toLocaleString('ko-KR') + '만원';
+}
+
+// ===== 3. 결과 표시 =====
+
+// 결과 상태별 안내 문구를 만듭니다.
+function getResultMessage(result) {
+  if (result.status === 'already') {
+    return { label: '이미 달성 · 0년', title: '이미 목표 금액을 보유하고 있습니다',
+      text: '지금 자산과 대출 가능 금액만으로 목표 주택을 살 수 있습니다. 소요 기간은 0년입니다.' };
+  }
+  if (result.status === 'achieved') {
+    return { label: '정상 달성', title: '약 ' + result.years + '년 소요',
+      text: result.years + '년 뒤 자산과 대출 가능 금액의 합이 그해 예상 주택 가격 이상이 됩니다.' };
+  }
+  const gap = result.price - (result.asset + result.loan);
+  return { label: '달성 불가', title: MAX_YEARS + '년 안에 달성하기 어렵습니다',
+    text: MAX_YEARS + '년 뒤에도 ' + formatMoney(gap) + '이 부족합니다. 월 저축액을 늘리거나 목표 주택 가격을 조정해 다시 계산해 보세요.' };
+}
+
+// 결과 상태에 맞는 그림 하나만 보이게 합니다. (empty, already, achieved, impossible)
+function showStateArt(state) {
+  document.querySelectorAll('[data-state-art]').forEach(function (slot) {
+    slot.hidden = slot.dataset.stateArt !== state;
+  });
+}
+
+// 계산 결과를 결과 카드에 표시합니다.
+function renderResult(result) {
+  const card = document.getElementById('resultCard');
+  const message = getResultMessage(result);
+
+  card.dataset.state = result.status;
+  showStateArt(result.status);
+  document.getElementById('resultLabel').textContent = message.label;
+  document.getElementById('resultTitle').textContent = message.title;
+  document.getElementById('resultText').textContent = message.text;
+  document.getElementById('factPrice').textContent = formatMoney(result.price);
+  document.getElementById('factAsset').textContent = formatMoney(result.asset);
+  document.getElementById('factBudget').textContent = formatMoney(result.asset + result.loan);
+  document.getElementById('resultFacts').hidden = false;
+  document.getElementById('resultActions').hidden = false;
+
+  playResultUpdate();
+}
+
+// 결과가 바뀔 때 결과 글자를 한 번 부드럽게 나타냅니다. 모션 감소 설정이면 건너뜁니다.
+function playResultUpdate() {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) return;                                  // 분기: 사용자가 움직임 줄이기를 켬
+  document.getElementById('resultBody').animate(
+    [{ opacity: 0.35, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' }
+  );
+}
+
+// 결과 카드를 처음 상태로 되돌립니다.
+function renderEmptyResult() {
+  const card = document.getElementById('resultCard');
+  card.dataset.state = 'empty';
+  showStateArt('empty');
+  document.getElementById('resultLabel').textContent = '계산 결과';
+  document.getElementById('resultTitle').textContent = '결과가 여기에 표시됩니다';
+  document.getElementById('resultText').textContent = '값을 입력하고 계산하기를 누르면 집을 살 수 있는 해와 그때의 예상 금액을 알려 드립니다.';
+  document.getElementById('resultFacts').hidden = true;
+  document.getElementById('resultActions').hidden = true;
+}
+
+// 표에 안내 문구 한 줄만 넣습니다. (계산 전, 이미 달성)
+function renderTableMessage(text) {
+  const body = document.getElementById('yearTableBody');
+  const row = document.createElement('tr');
+  const cell = document.createElement('td');
+  row.className = 'year-table__empty';
+  cell.colSpan = 4;
+  cell.textContent = text;
+  row.appendChild(cell);
+  body.replaceChildren(row);
+}
+
+// 연도별 표를 그립니다. 달성 연도까지만(달성 불가면 50년 전체) 보여 줍니다.
+function renderYearTable(result) {
+  const body = document.getElementById('yearTableBody');
+  if (result.rows.length === 0) {                     // 분기: 시작 시점에 이미 달성
+    renderTableMessage('시작 시점에 이미 목표 금액을 보유하고 있어 0년입니다. 표로 보여 줄 연도가 없습니다.');
+    return;
+  }
+  const lastYear = result.rows[result.rows.length - 1].year;
+  const fragment = document.createDocumentFragment();
+
+  result.rows.forEach(function (row) {
+    const tr = document.createElement('tr');
+    const isGoal = result.status === 'achieved' && row.year === lastYear;
+    const cells = [formatMoney(row.price), formatMoney(row.asset), isGoal ? '없음 (달성)' : formatMoney(row.shortage)];
+    const th = document.createElement('th');
+    th.scope = 'row';
+    th.textContent = row.year + '년차';
+    tr.appendChild(th);
+    cells.forEach(function (text) {
+      const td = document.createElement('td');
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    if (isGoal) tr.className = 'is-goal';               // 달성한 해 강조 (글자로도 "달성" 표시)
+    fragment.appendChild(tr);
+  });
+  body.replaceChildren(fragment);
+}
+
+// ===== 4. 저장과 복원 =====
+
+// 마지막 입력값을 localStorage에 저장합니다. 저장소를 쓸 수 없으면 조용히 넘어갑니다.
+function saveLastInput(raw) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+  } catch (error) {
+    // 분기: 사생활 보호 모드 등으로 저장 실패 - 기능에는 영향 없음
+  }
+}
+
+// 저장된 입력값을 칸에 채웁니다. 채웠으면 true, 저장값이 없거나 읽기 실패면 false.
+function loadLastInput() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!saved) return false;                          // 분기: 저장된 값 없음
+    FIELDS.forEach(function (field) {
+      if (typeof saved[field.id] === 'string') {
+        document.getElementById(field.id).value = saved[field.id];
+      }
+    });
+    return true;
+  } catch (error) {
+    return false;                                      // 분기: 저장소 접근 실패 또는 잘못된 값
+  }
+}
+
+// 저장된 입력값을 지웁니다.
+function clearLastInput() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (error) {
+    // 저장소 접근 실패는 무시
+  }
+}
+
+// ===== 5. 실행 흐름 =====
+
+// 검증 → 계산 → 결과와 표 표시 → 저장 순서로 실행합니다. 계산 결과(오류면 null)를 돌려줍니다.
+function runCalculation() {
+  const status = document.getElementById('formStatus');
+  const check = validateInputs();
+
+  if (!check.isValid) {                                // 분기: 입력 오류 - 계산하지 않음
+    status.textContent = '입력값 ' + check.errorCount + '곳을 확인하세요.';
+    check.firstInvalid.focus();
+    return null;
+  }
+  const result = calculateYears(check.values);
+  renderResult(result);
+  renderYearTable(result);
+  saveLastInput(check.raw);
+  status.textContent = '';
+  return result;
+}
+
+// "계산하기" 버튼(폼 제출) 처리
+function handleSubmit(event) {
+  event.preventDefault();                              // 페이지 새로고침 막기
+  runCalculation();
+}
+
+// 입력과 결과를 비우고 첫 입력칸으로 포커스를 옮깁니다.
+function resetForm() {
+  const form = document.getElementById('calcForm');
+  form.reset();                                        // 기본값(대출 0, 상승률 3, 수익률 0)으로 되돌림
+  FIELDS.forEach(function (field) {
+    clearFieldError(document.getElementById(field.id));
+  });
+  renderEmptyResult();
+  renderTableMessage('아직 계산하지 않았습니다. 위의 계산기에서 계산하기를 누르면 표가 채워집니다.');
+  clearLastInput();
+  clearGuSelection();
+  document.getElementById('formStatus').textContent = '입력과 결과를 초기화했습니다.';
+  document.getElementById(FIELDS[0].id).focus();
+}
+
+// ===== 6. 서울 구별 실거래가 지도 =====
+// 데이터: data/seoul-gu-prices.js 의 SEOUL_GU_DATA (구별 중간 거래가, 만원)
+
+// 선택된 가격 기준을 돌려줍니다. 'm84'(전용 84㎡ 안팎) 또는 'all'(모든 면적)
+function getPriceBasis() {
+  return document.querySelector('input[name="priceBasis"]:checked').value;
+}
+
+// 구 하나의 가격을 기준에 맞게 돌려줍니다. 84㎡ 거래가 없으면 모든 면적 값을 씁니다.
+function getGuPrice(district, basis) {
+  if (basis === 'm84' && district.m84Median > 0) return district.m84Median;
+  return district.allMedian;
+}
+
+// 이름으로 구 데이터를 찾습니다.
+function findDistrict(name) {
+  return SEOUL_GU_DATA.districts.find(function (d) { return d.name === name; });
+}
+
+// 25개 구 가운데 몇 번째로 비싼지에 따라 0~4단계 색 번호를 돌려줍니다.
+function getColorStep(price, prices) {
+  const sorted = prices.slice().sort(function (a, b) { return a - b; });
+  const rank = sorted.indexOf(price);                  // 0(가장 낮음) ~ 24(가장 높음)
+  return Math.min(4, Math.floor(rank * 5 / sorted.length));
+}
+
+// 구 버튼 25개를 만듭니다. (처음 한 번)
+function buildGuList() {
+  const list = document.getElementById('guList');
+  SEOUL_GU_DATA.districts.forEach(function (district) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'gu-btn';
+    button.dataset.gu = district.name;
+    button.setAttribute('aria-pressed', 'false');
+    button.innerHTML = '<span class="gu-btn__name"></span><span class="gu-btn__price"></span>';
+    button.querySelector('.gu-btn__name').textContent = district.name;
+    item.appendChild(button);
+    list.appendChild(item);
+  });
+}
+
+// 현재 기준으로 버튼의 가격 글자와 지도 색을 다시 칠합니다.
+function renderGuMap() {
+  const basis = getPriceBasis();
+  const prices = SEOUL_GU_DATA.districts.map(function (d) { return getGuPrice(d, basis); });
+
+  SEOUL_GU_DATA.districts.forEach(function (district) {
+    const price = getGuPrice(district, basis);
+    const step = String(getColorStep(price, prices));
+    const area = document.querySelector('.gu-map__area[data-gu="' + district.name + '"]');
+    const label = document.querySelector('[data-gu-label="' + district.name + '"]');
+    const button = document.querySelector('.gu-btn[data-gu="' + district.name + '"]');
+    button.querySelector('.gu-btn__price').textContent = formatMoney(price);
+    if (area) area.dataset.step = step;
+    if (label) label.dataset.step = step;
+  });
+}
+
+// 선택 표시(버튼 aria-pressed, 지도 테두리)를 한 구에만 남깁니다. name이 ''이면 모두 해제
+function markSelectedGu(name) {
+  document.querySelectorAll('.gu-btn').forEach(function (button) {
+    button.setAttribute('aria-pressed', String(button.dataset.gu === name));
+  });
+  document.querySelectorAll('.gu-map__area, .gu-map__label').forEach(function (el) {
+    const gu = el.dataset.gu || el.dataset.guLabel;
+    el.classList.toggle('is-selected', gu === name);
+  });
+}
+
+// 구를 고르면 그 구의 중간 거래가를 목표 주택 가격에 넣고 계산합니다.
+function selectGu(name) {
+  const district = findDistrict(name);
+  const basis = getPriceBasis();
+  const price = getGuPrice(district, basis);
+  const basisText = basis === 'm84' && district.m84Median > 0 ? '전용 84㎡ 안팎' : '모든 면적';
+  const status = document.getElementById('guStatus');
+
+  document.getElementById('targetPrice').value = String(price);
+  markSelectedGu(name);
+  const result = runCalculation();
+
+  if (result) {                                        // 분기: 계산 성공
+    status.textContent = name + ' ' + basisText + ' 중간값 ' + formatMoney(price) + '을 목표 가격으로 계산했습니다. 결과: '
+      + document.getElementById('resultTitle').textContent + '. ';
+    status.insertAdjacentHTML('beforeend', '<a class="link" href="#resultCard">계산 결과 보기</a>');
+  } else {                                             // 분기: 다른 칸에 오류가 있어 계산 못 함
+    status.textContent = name + ' 중간값 ' + formatMoney(price) + '을 목표 가격에 넣었습니다. 위 입력칸의 오류를 고친 뒤 계산하기를 누르세요.';
+  }
+}
+
+// 구 버튼이나 지도 영역을 눌렀을 때 (이벤트 위임: 목록과 지도에 하나씩만 연결)
+function handleGuClick(event) {
+  const target = event.target.closest('[data-gu]');
+  if (target) selectGu(target.dataset.gu);
+}
+
+// 가격 기준(84㎡ / 모든 면적)을 바꾸면 다시 칠하고, 선택한 구가 있으면 다시 계산합니다.
+function handleBasisChange() {
+  renderGuMap();
+  const selected = document.querySelector('.gu-btn[aria-pressed="true"]');
+  if (selected) selectGu(selected.dataset.gu);
+}
+
+// 구 선택과 안내 문구를 처음 상태로 되돌립니다. (초기화 버튼)
+function clearGuSelection() {
+  markSelectedGu('');
+  document.getElementById('guStatus').textContent = '구를 고르면 여기에 넣은 가격과 계산 결과가 표시됩니다.';
+}
+
+// 지도 기능을 준비합니다. 데이터 파일이 없으면 안내만 남깁니다.
+function initGuMap() {
+  if (typeof SEOUL_GU_DATA === 'undefined') {          // 분기: data/seoul-gu-prices.js 를 못 불러옴
+    document.getElementById('guStatus').textContent = '구별 실거래가 자료를 불러오지 못했습니다. 위 계산기는 그대로 쓸 수 있습니다.';
+    return;
+  }
+  buildGuList();
+  renderGuMap();
+  document.getElementById('guList').addEventListener('click', handleGuClick);
+  document.getElementById('guMap').addEventListener('click', handleGuClick);
+  document.querySelectorAll('input[name="priceBasis"]').forEach(function (radio) {
+    radio.addEventListener('change', handleBasisChange);
+  });
+}
+
+// 이미지 파일이 없거나 불러오지 못하면 숨기고, 자리에는 색상 배경만 남깁니다.
+function markImageMissing(img) {
+  img.hidden = true;
+  img.parentElement.classList.add('is-missing');
+}
+
+// 모든 이미지 슬롯에 실패 처리를 연결합니다.
+function watchImages() {
+  document.querySelectorAll('img[data-slot]').forEach(function (img) {
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('loading') !== 'lazy') {
+      markImageMissing(img);                           // 분기: 스크립트 실행 전에 이미 실패
+    }
+    img.addEventListener('error', function () { markImageMissing(img); });
+  });
+}
+
+// 페이지가 준비되면 이벤트를 연결하고 마지막 입력을 복원합니다.
+function init() {
+  document.getElementById('calcForm').addEventListener('submit', handleSubmit);
+  document.getElementById('recalcButton').addEventListener('click', runCalculation);
+  document.getElementById('resetButton').addEventListener('click', resetForm);
+  watchImages();
+  initGuMap();
+
+  if (loadLastInput()) {                               // 분기: 저장된 입력이 있으면 복원 후 바로 계산
+    runCalculation();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', init);
