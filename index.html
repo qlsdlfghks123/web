@@ -330,25 +330,33 @@
             <input class="sim__range" type="range" id="simReturn" data-field="returnRate" min="0" max="10" step="0.1" value="0" disabled>
             <div class="sim__scale" aria-hidden="true"><span id="simReturnMin">-</span><span id="simReturnMax">-</span></div>
           </div>
-          <div class="sim__compare" id="simCompare" hidden>
-            <p class="sim__label">마지막으로 계산한 조건 대비</p>
-            <p class="sim__delta" id="simDelta"></p>
-            <p class="sim__base" id="simBase"></p>
-            <button class="btn btn--secondary" type="button" id="simReset">기준 조건으로 되돌리기</button>
-          </div>
           <p class="sr-only" id="simStatus" role="status"></p>
         </div>
-        <figure class="chart span-8" id="chart">
+        <div class="projection__main span-8">
+        <figure class="chart" id="chart">
           <figcaption class="chart__legend" id="chartLegend">
             <span class="chart__key chart__key--price">예상 주택 가격</span>
             <span class="chart__key chart__key--budget">구매 가능 금액 (자산 + 대출)</span>
             <span class="chart__key chart__key--asset" id="chartKeyAsset" hidden>예상 자산</span>
+            <span class="chart__key chart__key--gap">부족 구간</span>
+            <span class="chart__key chart__key--base" id="chartKeyBase" hidden>기준 조건의 구매 가능 금액</span>
           </figcaption>
           <div class="chart__canvas" id="chartCanvas">
             <p class="chart__empty" id="chartEmpty">계산하면 연도별 추이 그래프가 여기에 그려집니다.</p>
           </div>
           <p class="chart__readout" id="chartReadout" aria-hidden="true" hidden></p>
         </figure>
+
+        <!-- 조건 변경 전후 비교: 그래프 바로 아래 -->
+        <div class="sim__compare" id="simCompare" hidden>
+          <div class="sim__compare-main">
+            <p class="sim__label">마지막으로 계산한 조건 대비</p>
+            <p class="sim__delta" id="simDelta"></p>
+          </div>
+          <p class="sim__base" id="simBase"></p>
+          <button class="btn btn--secondary" type="button" id="simReset">기준 조건으로 되돌리기</button>
+        </div>
+        </div>
       </div>
 
       <div class="table-frame" id="tableFrame" role="region" aria-labelledby="table-caption" tabindex="0">

@@ -418,31 +418,35 @@ function createSvgEl(tag, attrs, text) {
   return el;
 }
 
-// 그래프 크기와 좌표 변환 함수(x, y)를 만듭니다.
-function getChartFrame(series, width) {
-  const height = width < 520 ? 240 : 320;
-  const pad = { left: 52, right: 24, top: 16, bottom: 32 };
-  const lastYear = Math.max(1, series[series.length - 1].year);
-  const maxValue = Math.max.apply(null, series.map(function (p) { return Math.max(p.price, p.budget); }));
+// 그래프 크기와 좌표 변환 함수를 만듭니다. 목표 지점이 오른쪽 끝에 붙지 않도록 x축 끝에 여유를 둡니다.
+function getChartFrame(seriesList, width) {
+  const height = width < 520 ? 260 : 340;
+  const pad = { left: 56, right: 24, top: 20, bottom: 52 };
+  const lastYear = Math.max(1, Math.max.apply(null, seriesList.map(function (s) { return s[s.length - 1].year; })));
+  const endYear = lastYear + Math.max(1, Math.round(lastYear * 0.1));
+  const all = [].concat.apply([], seriesList);
+  const maxValue = Math.max.apply(null, all.map(function (p) { return Math.max(p.price, p.budget); }));
   const step = getNiceStep(maxValue, 4);
-  const top = Math.ceil(maxValue / step) * step;
+  const top = Math.ceil((maxValue * 1.08) / step) * step;   // 위쪽에도 글자 자리를 조금 남김
   return {
-    width: width, height: height, pad: pad, step: step, top: top, lastYear: lastYear,
-    x: function (year) { return pad.left + (year / lastYear) * (width - pad.left - pad.right); },
+    width: width, height: height, pad: pad, step: step, top: top, lastYear: lastYear, endYear: endYear,
+    x: function (year) { return pad.left + (year / endYear) * (width - pad.left - pad.right); },
     y: function (value) { return pad.top + (1 - value / top) * (height - pad.top - pad.bottom); }
   };
 }
 
-// 가로 눈금선과 금액 글자, 세로축의 연도 글자를 그립니다.
+// 가로 눈금선·금액, 아래쪽 "10년 / 2036" 두 줄 연도 글자를 그립니다.
 function drawChartAxes(svg, f) {
   for (let v = 0; v <= f.top; v += f.step) {
     svg.appendChild(createSvgEl('line', { class: 'chart__grid', x1: f.pad.left, x2: f.width - f.pad.right, y1: f.y(v), y2: f.y(v) }));
-    svg.appendChild(createSvgEl('text', { class: 'chart__tick', x: f.pad.left - 8, y: f.y(v), 'text-anchor': 'end', 'dominant-baseline': 'middle' }, v === 0 ? '0' : formatAxisMoney(v)));
+    svg.appendChild(createSvgEl('text', { class: 'chart__tick', x: f.pad.left - 10, y: f.y(v), 'text-anchor': 'end', 'dominant-baseline': 'middle' }, v === 0 ? '0' : formatAxisMoney(v)));
   }
   const every = f.lastYear <= 10 ? (f.width < 520 ? 2 : 1) : f.lastYear <= 25 ? 5 : 10;
   for (let year = 0; year <= f.lastYear; year += every) {
-    const label = year === 0 ? '현재' : year + '년';
-    svg.appendChild(createSvgEl('text', { class: 'chart__tick', x: f.x(year), y: f.height - 8, 'text-anchor': 'middle' }, label));
+    const label = createSvgEl('text', { class: 'chart__tick', x: f.x(year), y: f.height - 30, 'text-anchor': 'middle' });
+    label.appendChild(createSvgEl('tspan', { x: f.x(year) }, year === 0 ? '현재' : year + '년'));
+    label.appendChild(createSvgEl('tspan', { class: 'chart__tick-sub', x: f.x(year), dy: 17 }, String(BASE_YEAR + year)));
+    svg.appendChild(label);
   }
 }
 
@@ -454,15 +458,33 @@ function drawChartLine(svg, f, series, key, className) {
   svg.appendChild(createSvgEl('path', { class: 'chart__line ' + className, d: d }));
 }
 
-// 목표 달성 해에 세로 점선, 만나는 점, "2035년 달성" 글자를 그립니다.
-function drawGoalMarker(svg, f, point) {
+// 주택 가격 선과 구매 가능 금액 선 사이(부족 구간)를 옅게 칠합니다.
+function drawShortfallArea(svg, f, series) {
+  const top = series.map(function (p) { return f.x(p.year).toFixed(1) + ',' + f.y(p.price).toFixed(1); });
+  const bottom = series.slice().reverse().map(function (p) { return f.x(p.year).toFixed(1) + ',' + f.y(Math.min(p.budget, p.price)).toFixed(1); });
+  svg.appendChild(createSvgEl('polygon', { class: 'chart__gap', points: top.concat(bottom).join(' ') }));
+}
+
+// 목표 달성 지점: 수직선 + 링 마커 + 연도·기간·가격 글자. variant 'base'는 기준 조건(회색 점선)
+function drawGoalMarker(svg, f, point, variant) {
   const x = f.x(point.year);
   const y = f.y(point.budget);
-  const anchor = x > f.width - 120 ? 'end' : 'start';
-  svg.appendChild(createSvgEl('line', { class: 'chart__goal-line', x1: x, x2: x, y1: f.pad.top, y2: f.height - f.pad.bottom }));
-  svg.appendChild(createSvgEl('circle', { class: 'chart__goal-dot', cx: x, cy: y, r: 5 }));
-  svg.appendChild(createSvgEl('text', { class: 'chart__goal-text', x: anchor === 'end' ? x - 10 : x + 10, y: f.pad.top + 14, 'text-anchor': anchor },
-    (BASE_YEAR + point.year) + '년 달성'));
+  const isBase = variant === 'base';
+  const lines = isBase ? ['기준 ' + (BASE_YEAR + point.year) + '년']
+    : [(BASE_YEAR + point.year) + '년 달성', point.year + '년 뒤 · ' + formatMoney(point.price)];
+  const toLeft = x > f.width * 0.6;
+  const tx = toLeft ? x - 12 : x + 12;
+  const ty = isBase ? f.height - f.pad.bottom - 12 : f.pad.top + 16;
+  svg.appendChild(createSvgEl('line', { class: isBase ? 'chart__goal-line chart__goal-line--base' : 'chart__goal-line', x1: x, x2: x, y1: f.pad.top, y2: f.height - f.pad.bottom }));
+  if (!isBase) {
+    svg.appendChild(createSvgEl('circle', { class: 'chart__goal-ring', cx: x, cy: y, r: 9 }));
+    svg.appendChild(createSvgEl('circle', { class: 'chart__goal-dot', cx: x, cy: y, r: 4 }));
+  }
+  const width = Math.max.apply(null, lines.map(function (t) { return t.length * 13; })) + 12;
+  svg.appendChild(createSvgEl('rect', { class: 'chart__goal-bg', x: toLeft ? tx - width + 6 : tx - 6, y: ty - 15, width: width, height: lines.length * 20 + 6 }));
+  lines.forEach(function (text, i) {
+    svg.appendChild(createSvgEl('text', { class: i === 0 && !isBase ? 'chart__goal-text' : 'chart__goal-sub', x: tx, y: ty + i * 20, 'text-anchor': toLeft ? 'end' : 'start' }, text));
+  });
 }
 
 // 그래프 대신 안내 문구만 보여 줍니다. (계산 전, 이미 달성)
@@ -472,7 +494,24 @@ function renderChartMessage(text) {
   empty.textContent = text;
   document.getElementById('chartCanvas').replaceChildren(empty);
   document.getElementById('chartReadout').hidden = true;
+  document.getElementById('chartKeyBase').hidden = true;
   lastChart = null;
+}
+
+// 기준 조건과 지금 조건이 다르면 기준 조건의 점 목록을 돌려줍니다. (같으면 null)
+function getBaselineSeries(values) {
+  if (!baseline || baseline.result.rows.length === 0) return null;
+  const same = FIELDS.every(function (field) { return baseline.values[field.id] === values[field.id]; });
+  return same ? null : buildChartSeries(baseline.result, baseline.values);
+}
+
+// 스크린리더용 그래프 요약 문장
+function getChartSummary(result, series) {
+  const last = series[series.length - 1];
+  const head = result.status === 'achieved' ? (BASE_YEAR + last.year) + '년에 두 선이 만나 목표를 달성합니다. '
+    : MAX_YEARS + '년 동안 구매 가능 금액이 주택 가격에 닿지 않습니다. ';
+  return '연도별 예상 그래프. ' + head + '현재 주택 가격 ' + formatMoney(series[0].price) + ', 현재 구매 가능 금액 '
+    + formatMoney(series[0].budget) + '. 연도별 숫자는 아래 표에 있습니다.';
 }
 
 // 연도별 추이 그래프를 그립니다. 표와 같은 계산 결과(result.rows)만 사용합니다.
@@ -483,19 +522,22 @@ function renderProjectionChart(result, values) {
   }
   const canvas = document.getElementById('chartCanvas');
   const series = buildChartSeries(result, values);
-  const f = getChartFrame(series, canvas.clientWidth || 640);
-  const svg = createSvgEl('svg', { class: 'chart__svg', viewBox: '0 0 ' + f.width + ' ' + f.height, width: f.width, height: f.height, role: 'img',
-    'aria-label': '연도별 예상 주택 가격과 구매 가능 금액 그래프. 자세한 숫자는 아래 표에 있습니다.' });
-  const hasLoan = result.loan > 0;
+  const baseSeries = getBaselineSeries(values);
+  const f = getChartFrame(baseSeries ? [series, baseSeries] : [series], canvas.clientWidth || 640);
+  const svg = createSvgEl('svg', { class: 'chart__svg', viewBox: '0 0 ' + f.width + ' ' + f.height, width: f.width, height: f.height, role: 'img', 'aria-label': getChartSummary(result, series) });
 
   drawChartAxes(svg, f);
-  if (hasLoan) drawChartLine(svg, f, series, 'asset', 'chart__line--asset');
+  drawShortfallArea(svg, f, series);
+  if (baseSeries) drawChartLine(svg, f, baseSeries, 'budget', 'chart__line--base');
+  if (result.loan > 0) drawChartLine(svg, f, series, 'asset', 'chart__line--asset');
   drawChartLine(svg, f, series, 'price', 'chart__line--price');
   drawChartLine(svg, f, series, 'budget', 'chart__line--budget');
-  if (result.status === 'achieved') drawGoalMarker(svg, f, series[series.length - 1]);
+  if (baseSeries && baseline.result.status === 'achieved') drawGoalMarker(svg, f, baseSeries[baseSeries.length - 1], 'base');
+  if (result.status === 'achieved') drawGoalMarker(svg, f, series[series.length - 1], 'current');
   svg.appendChild(createSvgEl('line', { class: 'chart__cursor', id: 'chartCursor', x1: 0, x2: 0, y1: f.pad.top, y2: f.height - f.pad.bottom, visibility: 'hidden' }));
 
-  document.getElementById('chartKeyAsset').hidden = !hasLoan;
+  document.getElementById('chartKeyAsset').hidden = result.loan <= 0;
+  document.getElementById('chartKeyBase').hidden = !baseSeries;
   canvas.replaceChildren(svg);
   lastChart = { result: result, values: values, series: series, frame: f };
 }
@@ -506,7 +548,7 @@ function handleChartPointer(event) {
   const f = lastChart.frame;
   const box = event.currentTarget.getBoundingClientRect();
   const ratio = (event.clientX - box.left - f.pad.left) / (f.width - f.pad.left - f.pad.right);
-  const year = Math.max(0, Math.min(f.lastYear, Math.round(ratio * f.lastYear)));
+  const year = Math.max(0, Math.min(lastChart.series[lastChart.series.length - 1].year, Math.round(ratio * f.endYear)));
   const point = lastChart.series.find(function (p) { return p.year === year; });
   const cursor = document.getElementById('chartCursor');
   const readout = document.getElementById('chartReadout');
@@ -597,6 +639,11 @@ function getYearsLabel(result) {
   return result.status === 'already' ? '0년' : '약 ' + result.years + '년';
 }
 
+// 달성 연도를 괄호 글자로: " (2056년)", 달성 불가면 빈 글자
+function getGoalYearText(result) {
+  return result.status === 'impossible' ? '' : ' (' + (BASE_YEAR + result.years) + '년)';
+}
+
 // 비교 영역(기준 대비 단축·증가)을 그립니다.
 function renderSimCompare(current) {
   if (!baseline) return;
@@ -604,7 +651,8 @@ function renderSimCompare(current) {
   const delta = document.getElementById('simDelta');
   delta.textContent = diff.text;
   delta.dataset.tone = diff.tone;
-  document.getElementById('simBase').textContent = '기준 ' + getYearsLabel(baseline.result) + ' → 현재 ' + getYearsLabel(current);
+  document.getElementById('simBase').textContent = '기준 ' + getYearsLabel(baseline.result) + getGoalYearText(baseline.result)
+    + ' → 현재 ' + getYearsLabel(current) + getGoalYearText(current);
   document.getElementById('simCompare').hidden = false;
 }
 
@@ -701,9 +749,9 @@ function runCalculation(options) {
   renderProgress(check.values);
   lastCalcRaw = check.raw;
   markResultFresh(true);
+  if (opts.baseline) setBaseline(result, check.values); // 분기: 사용자가 직접 계산한 조건 = 비교 기준 (그래프보다 먼저)
   renderYearTable(result);
   renderProjectionChart(result, check.values);
-  if (opts.baseline) setBaseline(result, check.values); // 분기: 사용자가 직접 계산한 조건 = 비교 기준
   renderSimCompare(result);
   saveLastInput(check.raw);
   status.textContent = '';
