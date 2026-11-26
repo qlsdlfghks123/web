@@ -34,7 +34,7 @@ function getFieldError(field, value) {
   if (value === null) {
     return field.required ? field.obj + ' 입력하세요.' : '';   // 선택 항목은 빈 값 허용
   }
-  if (Number.isNaN(value)) return field.subj + ' 숫자로 입력하세요. 예: 5000';
+  if (Number.isNaN(value)) return field.subj + ' 숫자로 입력하세요. 예: 5,000';
   if (value < 0) return field.subj + ' 0 이상으로 입력하세요.';
   if (field.id === 'targetPrice' && value <= 0) return '목표 주택 가격은 0보다 크게 입력하세요.';
   return '';
@@ -80,6 +80,80 @@ function validateInputs() {
   });
 
   return { isValid: errorCount === 0, values: values, raw: raw, errorCount: errorCount, firstInvalid: firstInvalid };
+}
+
+// ===== 1-2. 입력 보조: 천 단위 콤마, 한글 단위 안내 =====
+
+// 금액 입력 칸 id 목록 (만원 단위)
+const MONEY_FIELDS = ['currentAsset', 'monthlySaving', 'targetPrice', 'loanAmount'];
+
+// 숫자 글자에 천 단위 콤마를 넣습니다. 예: "1234567.5" → "1,234,567.5"
+function addCommas(text) {
+  const parts = text.split('.');
+  const sign = parts[0].startsWith('-') ? '-' : '';
+  const digits = parts[0].replace('-', '');
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return sign + grouped + (parts.length > 1 ? '.' + parts[1] : '');
+}
+
+// 입력 중인 금액 칸에 콤마를 넣고, 커서가 같은 숫자 뒤에 머물도록 위치를 되돌립니다.
+function formatAmountInput(input) {
+  const raw = input.value;
+  if (!/^-?[\d,]*(\.\d*)?$/.test(raw)) return;        // 분기: 숫자가 아닌 글자가 섞이면 그대로 둠(검증에서 안내)
+  const caret = input.selectionStart;
+  const digitsBefore = raw.slice(0, caret).replace(/,/g, '').length;
+  const formatted = addCommas(raw.replace(/,/g, ''));
+  input.value = formatted;
+
+  let pos = 0;
+  let count = 0;
+  while (pos < formatted.length && count < digitsBefore) {
+    if (formatted[pos] !== ',') count += 1;             // 콤마를 뺀 글자 수로 커서 위치를 셉니다
+    pos += 1;
+  }
+  input.setSelectionRange(pos, pos);
+}
+
+// 금액 칸 아래에 "3억 2,000만원"처럼 한글 단위를 보여 줍니다. 비어 있으면 기본 안내로 되돌립니다.
+function updateAmountHint(input) {
+  const hint = document.getElementById(input.id + '-hint');
+  const value = parseNumber(input.value);
+  if (value === null || Number.isNaN(value) || value < 0) {
+    hint.textContent = hint.dataset.default;            // 분기: 빈 값이나 잘못된 값
+    hint.classList.remove('is-amount');
+    return;
+  }
+  hint.textContent = formatMoney(value);
+  hint.classList.add('is-amount');
+}
+
+// 코드에서 칸 값을 바꿀 때 사용합니다. 금액이면 콤마와 한글 단위까지 함께 갱신합니다.
+function setFieldValue(id, value) {
+  const input = document.getElementById(id);
+  const text = String(value);
+  input.value = MONEY_FIELDS.includes(id) ? addCommas(text.replace(/,/g, '')) : text;
+  if (MONEY_FIELDS.includes(id)) updateAmountHint(input);
+}
+
+// 모든 금액 칸의 한글 단위 안내를 다시 그립니다. (복원, 초기화 뒤)
+function refreshAmountHints() {
+  MONEY_FIELDS.forEach(function (id) {
+    updateAmountHint(document.getElementById(id));
+  });
+}
+
+// 칸에 입력할 때마다: 금액 칸은 콤마와 한글 단위를 갱신하고, 오류가 고쳐졌으면 바로 지웁니다.
+function handleFieldInput(event) {
+  const input = event.target;
+  const field = FIELDS.find(function (f) { return f.id === input.id; });
+  if (!field) return;
+  if (MONEY_FIELDS.includes(input.id)) {
+    formatAmountInput(input);
+    updateAmountHint(input);
+  }
+  if (input.getAttribute('aria-invalid') === 'true' && getFieldError(field, parseNumber(input.value)) === '') {
+    clearFieldError(input);                             // 분기: 오류였던 칸이 올바른 값이 됨
+  }
 }
 
 // ===== 2. 계산 =====
@@ -248,7 +322,7 @@ function loadLastInput() {
     if (!saved) return false;                          // 분기: 저장된 값 없음
     FIELDS.forEach(function (field) {
       if (typeof saved[field.id] === 'string') {
-        document.getElementById(field.id).value = saved[field.id];
+        setFieldValue(field.id, saved[field.id]);       // 콤마와 한글 단위까지 함께 복원
       }
     });
     return true;
@@ -299,6 +373,7 @@ function resetForm() {
   FIELDS.forEach(function (field) {
     clearFieldError(document.getElementById(field.id));
   });
+  refreshAmountHints();
   renderEmptyResult();
   renderTableMessage('아직 계산하지 않았습니다. 위의 계산기에서 계산하기를 누르면 표가 채워집니다.');
   clearLastInput();
@@ -386,7 +461,7 @@ function selectGu(name) {
   const basisText = basis === 'm84' && district.m84Median > 0 ? '전용 84㎡ 안팎' : '모든 면적';
   const status = document.getElementById('guStatus');
 
-  document.getElementById('targetPrice').value = String(price);
+  setFieldValue('targetPrice', price);
   markSelectedGu(name);
   const result = runCalculation();
 
@@ -452,6 +527,7 @@ function watchImages() {
 // 페이지가 준비되면 이벤트를 연결하고 마지막 입력을 복원합니다.
 function init() {
   document.getElementById('calcForm').addEventListener('submit', handleSubmit);
+  document.getElementById('calcForm').addEventListener('input', handleFieldInput);
   document.getElementById('recalcButton').addEventListener('click', runCalculation);
   document.getElementById('resetButton').addEventListener('click', resetForm);
   watchImages();

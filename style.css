@@ -33,21 +33,35 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .calc-hero .hero-copy > h1 { font-size: clamp(38px, 3vw + 18px, 62px); line-height: 1.1; }
 .calc-hero .hero__lead { font-size: var(--t-body); line-height: 1.6; max-width: 46ch; }
 
-/* 입력 폼: 데스크톱 2열, 휴대폰 1열 */
+/* 입력 폼: 데스크톱 2열, 휴대폰 1열. 6칸 열에 오른쪽 여백을 두어 결과 영역과 숨 쉴 간격을 만듭니다 */
+@media (min-width: 1024px) { .calc-hero .hero-copy { padding-right: var(--s-8); } }
 .calc-form {
   --error: color-mix(in oklab, #d92d20 72%, var(--ink));
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-4) var(--s-5);
-  margin-top: var(--s-6);
+  gap: var(--s-5) var(--s-5);
+  margin-top: var(--s-7);
 }
-.calc-form > :is(.calc-form__unit, .btn-row, .form__status) { grid-column: 1 / -1; }
-.calc-form__unit { margin: 0; font-size: var(--t-small); color: var(--muted); }
-.calc-form .field { align-content: start; }
-.calc-form .field label { font-size: var(--t-small); font-weight: 500; color: var(--ink); }
-.field__unit { color: var(--muted); font-weight: 400; }
-.calc-form .field__box input { height: 48px; font-size: 16px; }
-.calc-form .btn-row { margin-top: var(--s-2); }
+.calc-form > :is(.btn-row, .form__status) { grid-column: 1 / -1; }
+.calc-form .field { align-content: start; gap: var(--s-2); }
+.calc-form .field label { font-size: 15px; font-weight: 500; color: var(--ink); }
+.field__box { position: relative; }
+.calc-form .field__box input {
+  height: 56px;
+  padding: 0 64px 0 var(--s-4);
+  font-size: 18px; font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.field__suffix {
+  position: absolute; right: var(--s-4); top: 50%; transform: translateY(-50%);
+  font-size: 15px; color: var(--muted); pointer-events: none;
+}
+/* 금액의 한글 단위(실시간) 또는 입력 안내. 높이를 고정해 글자가 바뀌어도 아래 칸이 움직이지 않게 */
+.field__hint { margin: 0; min-height: 20px; font-size: 13px; line-height: 20px; color: var(--muted); }
+.field__hint.is-amount { color: var(--ink); font-variant-numeric: tabular-nums; }
+.calc-form .btn-row { margin-top: var(--s-3); }
+.calc-form .btn-row .btn { min-width: 120px; }
 
 /* 결과 카드 */
 .card.result-card {

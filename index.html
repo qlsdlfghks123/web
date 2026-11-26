@@ -80,46 +80,50 @@
   <section class="hero hero--split calc-hero" data-enter aria-labelledby="hero-h">
     <div class="wrap">
       <div class="hero-text grid hero-split">
-        <div class="hero-copy span-5">
+        <div class="hero-copy span-6">
           <h1 id="hero-h">내 집 마련 기간 계산기</h1>
           <p class="hero__lead">현재 자산과 월 저축액으로 목표 주택 가격까지 걸리는 기간을 최대 50년까지 계산합니다.</p>
 
-          <form class="calc-form" id="calcForm" novalidate aria-describedby="formUnit">
-            <p class="calc-form__unit" id="formUnit">금액은 만원 단위입니다. 예: 3억 원은 30000</p>
-
-            <div class="field">
-              <label for="currentAsset">현재 보유 자산 <span class="field__unit">(만원)</span></label>
-              <div class="field__box"><input id="currentAsset" name="currentAsset" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="currentAsset-err"></div>
+          <form class="calc-form" id="calcForm" novalidate>
+            <div class="field field--money">
+              <label for="currentAsset">현재 보유 자산<span class="sr-only"> (만원 단위)</span></label>
+              <div class="field__box"><input id="currentAsset" name="currentAsset" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="currentAsset-hint currentAsset-err"><span class="field__suffix" aria-hidden="true">만원</span></div>
+              <p class="field__hint" id="currentAsset-hint" data-default="예: 3억 원은 30,000">예: 3억 원은 30,000</p>
               <p class="field__error" id="currentAsset-err" hidden></p>
             </div>
 
-            <div class="field">
-              <label for="monthlySaving">월 저축액 <span class="field__unit">(만원)</span></label>
-              <div class="field__box"><input id="monthlySaving" name="monthlySaving" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="monthlySaving-err"></div>
+            <div class="field field--money">
+              <label for="monthlySaving">월 저축액<span class="sr-only"> (만원 단위)</span></label>
+              <div class="field__box"><input id="monthlySaving" name="monthlySaving" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="monthlySaving-hint monthlySaving-err"><span class="field__suffix" aria-hidden="true">만원</span></div>
+              <p class="field__hint" id="monthlySaving-hint" data-default="예: 월 150만 원은 150">예: 월 150만 원은 150</p>
               <p class="field__error" id="monthlySaving-err" hidden></p>
             </div>
 
-            <div class="field">
-              <label for="targetPrice">목표 주택 가격 <span class="field__unit">(만원)</span></label>
-              <div class="field__box"><input id="targetPrice" name="targetPrice" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="targetPrice-err"></div>
+            <div class="field field--money">
+              <label for="targetPrice">목표 주택 가격<span class="sr-only"> (만원 단위)</span></label>
+              <div class="field__box"><input id="targetPrice" name="targetPrice" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="targetPrice-hint targetPrice-err"><span class="field__suffix" aria-hidden="true">만원</span></div>
+              <p class="field__hint" id="targetPrice-hint" data-default="아래 구별 실거래가에서 골라 넣을 수도 있습니다">아래 구별 실거래가에서 골라 넣을 수도 있습니다</p>
               <p class="field__error" id="targetPrice-err" hidden></p>
             </div>
 
-            <div class="field">
-              <label for="loanAmount">대출 가능 금액 <span class="field__unit">(만원, 선택)</span></label>
-              <div class="field__box"><input id="loanAmount" name="loanAmount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0" aria-describedby="loanAmount-err"></div>
+            <div class="field field--money">
+              <label for="loanAmount">대출 가능 금액<span class="sr-only"> (만원 단위, 선택 항목)</span></label>
+              <div class="field__box"><input id="loanAmount" name="loanAmount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0" aria-describedby="loanAmount-hint loanAmount-err"><span class="field__suffix" aria-hidden="true">만원</span></div>
+              <p class="field__hint" id="loanAmount-hint" data-default="선택 항목입니다. 없으면 0">선택 항목입니다. 없으면 0</p>
               <p class="field__error" id="loanAmount-err" hidden></p>
             </div>
 
             <div class="field">
-              <label for="riseRate">연 주택 가격 상승률 <span class="field__unit">(%)</span></label>
-              <div class="field__box"><input id="riseRate" name="riseRate" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="3" aria-describedby="riseRate-err"></div>
+              <label for="riseRate">연 주택 가격 상승률<span class="sr-only"> (퍼센트)</span></label>
+              <div class="field__box"><input id="riseRate" name="riseRate" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="3" aria-describedby="riseRate-hint riseRate-err"><span class="field__suffix" aria-hidden="true">%</span></div>
+              <p class="field__hint" id="riseRate-hint" data-default="기본값 3%">기본값 3%</p>
               <p class="field__error" id="riseRate-err" hidden></p>
             </div>
 
             <div class="field">
-              <label for="returnRate">연 저축 수익률 <span class="field__unit">(%)</span></label>
-              <div class="field__box"><input id="returnRate" name="returnRate" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0" aria-describedby="returnRate-err"></div>
+              <label for="returnRate">연 저축 수익률<span class="sr-only"> (퍼센트)</span></label>
+              <div class="field__box"><input id="returnRate" name="returnRate" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0" aria-describedby="returnRate-hint returnRate-err"><span class="field__suffix" aria-hidden="true">%</span></div>
+              <p class="field__hint" id="returnRate-hint" data-default="기본값 0%">기본값 0%</p>
               <p class="field__error" id="returnRate-err" hidden></p>
             </div>
 
