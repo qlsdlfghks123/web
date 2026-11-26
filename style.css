@@ -370,6 +370,47 @@ button, input, a { touch-action: manipulation; }
 .year-table .is-goal > * { background: #e8eefc; font-weight: 500; }
 .year-table__empty td { padding: var(--s-8) var(--s-5); text-align: left; vertical-align: top; color: var(--ink); }
 
+/* ===== 대통령 임기별 서울 아파트 가격 변화 ===== */
+.history-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.history-table th, .history-table td { padding: var(--s-4) var(--s-3); border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.history-table thead th { padding-top: 0; font-size: 14px; font-weight: 500; color: var(--ink); border-bottom-color: var(--line-strong); }
+.history-table th:first-child, .history-table td:first-child { padding-left: 0; }
+.history-table th:last-child, .history-table td:last-child { padding-right: 0; text-align: right; }
+.history-table__sub { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.history-table__name { display: block; font-size: 18px; font-weight: 500; }
+.history-table__period { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.history-table td { font-size: 16px; }
+.history-table__rate { width: 46%; font-size: 18px !important; font-weight: 500; }
+.history-table .is-overall > * { background: #f7f8fa; }
+.history-table .is-overall th:first-child { padding-left: var(--s-3); }
+.history-table .is-overall td:last-child { padding-right: var(--s-3); }
+
+/* 연평균 막대: 0 기준선에서 오른쪽 상승(파랑), 왼쪽 하락(회색). 진행 중 임기는 옅은 파랑 + "진행 중" 글자 */
+.history-bar { position: relative; height: 12px; margin-bottom: var(--s-2); background: var(--p-surface); border-radius: 2px; }
+.history-bar__fill { position: absolute; top: 0; bottom: 0; background: var(--p-accent); border-radius: 2px; }
+.history-bar__fill.is-down { background: #6b6b6b; }
+.history-bar__fill.is-ongoing { background: #8fa8ee; }
+.history-bar__avg { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--ink); }
+.history-apply { white-space: nowrap; }
+.history-apply:disabled { cursor: not-allowed; border-style: dashed; color: var(--ink); background: transparent; opacity: 1; }
+.history-status { margin: var(--s-4) 0 0; font-size: var(--t-body); line-height: 1.6; }
+.history-status:empty { display: none; }
+.history-notes { margin: var(--s-5) 0 0; padding-left: 1.2em; display: grid; gap: var(--s-1); font-size: 14px; line-height: 1.6; color: var(--ink); }
+
+/* 휴대폰: 표를 행마다 쌓아 보여 줌 */
+@media (max-width: 639px) {
+  .history-table thead { display: none; }
+  .history-table, .history-table tbody, .history-table tr, .history-table th, .history-table td { display: block; width: 100%; }
+  .history-table tr { padding: var(--s-4) 0; border-bottom: 1px solid var(--line); }
+  .history-table th, .history-table td { padding: 0; border: 0; text-align: left !important; }
+  .history-table td { margin-top: var(--s-2); }
+  .history-table__rate { width: auto; }
+  .history-table td:nth-child(3)::before { content: "누적 "; color: var(--muted); font-size: 14px; }
+  .history-table .is-overall { padding: var(--s-4) var(--s-3); }
+  .history-table .is-overall th:first-child, .history-table .is-overall td:last-child { padding: 0; }
+  .history-apply { width: 100%; }
+}
+
 /* ===== 4. 계산 방식: 단계 4개를 한 줄로, 그 아래 고정 숫자와 유의사항 ===== */
 .method-steps.span-12 { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gutter); }
 .method-side.span-12 { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--s-8); align-items: start; padding-top: var(--s-5); }

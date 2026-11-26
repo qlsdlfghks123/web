@@ -1099,6 +1099,114 @@ function initGuMap() {
   });
 }
 
+// ===== 7. 대통령 임기별 서울 아파트 가격 변화 =====
+// 데이터: data/seoul-term-prices.js 의 SEOUL_TERM_DATA (한국부동산원 월간 지수로 미리 계산한 %)
+
+// 부호를 붙인 백분율 글자: "+4.8%", "−1.5%"
+function formatSignedPercent(value) {
+  if (value === 0) return '0.0%';
+  return (value > 0 ? '+' : '−') + Math.abs(value).toFixed(1) + '%';
+}
+
+// 막대 길이 기준: 가장 작은 값(0 이하)과 가장 큰 값으로 0의 위치와 폭을 정합니다.
+function getHistoryScale(items) {
+  const values = items.map(function (t) { return t.annual; });
+  const min = Math.min(0, Math.min.apply(null, values));
+  const max = Math.max(0, Math.max.apply(null, values));
+  return { min: min, span: max - min || 1 };
+}
+
+// 연평균 상승률 막대 하나를 만듭니다. 0 기준선 왼쪽은 하락, 오른쪽은 상승
+function createHistoryBar(item, scale, overall) {
+  const track = document.createElement('div');
+  const bar = document.createElement('span');
+  const avg = document.createElement('span');
+  const zero = (-scale.min / scale.span) * 100;
+  const size = (Math.abs(item.annual) / scale.span) * 100;
+  track.className = 'history-bar';
+  track.setAttribute('aria-hidden', 'true');
+  bar.className = 'history-bar__fill' + (item.annual < 0 ? ' is-down' : '') + (item.ongoing ? ' is-ongoing' : '');
+  bar.style.left = (item.annual < 0 ? zero - size : zero) + '%';
+  bar.style.width = size + '%';
+  avg.className = 'history-bar__avg';
+  avg.style.left = (zero + (overall.annual / scale.span) * 100) + '%';
+  track.append(bar, avg);
+  return track;
+}
+
+// 표 한 행: 임기·기간 / 막대 + 연평균 / 누적 / 적용 버튼
+function createHistoryRow(item, scale, overall) {
+  const tr = document.createElement('tr');
+  const th = document.createElement('th');
+  th.scope = 'row';
+  th.innerHTML = '<span class="history-table__name"></span><span class="history-table__period"></span>';
+  th.firstChild.textContent = item.name === '전체' ? '전체 기간' : item.name;
+  th.lastChild.textContent = item.period + ' · ' + item.months + '개월' + (item.ongoing ? ' 기준' : '');
+  const rate = document.createElement('td');
+  rate.className = 'history-table__rate';
+  rate.append(createHistoryBar(item, scale, overall), document.createTextNode('연 ' + formatSignedPercent(item.annual)));
+  const total = document.createElement('td');
+  total.textContent = formatSignedPercent(item.cumulative);
+  const action = document.createElement('td');
+  action.appendChild(createHistoryButton(item));
+  tr.append(th, rate, total, action);
+  if (item.name === '전체') tr.className = 'is-overall';
+  return tr;
+}
+
+// "연 4.8%로 계산" 버튼. 음수는 계산기 검증(0 이상)에 맞지 않아 비활성화하고 이유를 적습니다.
+function createHistoryButton(item) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn btn--secondary history-apply';
+  button.dataset.rate = String(item.annual);
+  button.dataset.label = item.name === '전체' ? '전체 기간' : item.name + ' 임기';
+  button.textContent = item.annual < 0 ? '하락 구간이라 적용 불가' : '연 ' + item.annual.toFixed(1) + '%로 계산';
+  button.disabled = item.annual < 0;
+  return button;
+}
+
+// 임기별 표 전체를 그립니다.
+function renderHistory() {
+  const items = SEOUL_TERM_DATA.terms.concat([SEOUL_TERM_DATA.overall]);
+  const scale = getHistoryScale(items);
+  const body = document.getElementById('historyBody');
+  body.replaceChildren.apply(body, items.map(function (item) {
+    return createHistoryRow(item, scale, SEOUL_TERM_DATA.overall);
+  }));
+  document.getElementById('historyAvgNote').textContent = '세로 점선: 전체 기간 연평균 ' + formatSignedPercent(SEOUL_TERM_DATA.overall.annual);
+}
+
+// "연 N%로 계산": 그 값을 연 주택 가격 상승률 칸에 넣고 계산합니다.
+function applyHistoryRate(rate, label) {
+  const status = document.getElementById('historyStatus');
+  setFieldValue('riseRate', rate.toFixed(1));
+  const result = runCalculation({ moveFocus: false });
+  if (result) {                                        // 분기: 계산 성공
+    status.textContent = label + ' 연평균 ' + rate.toFixed(1) + '%를 상승률로 계산했습니다. 결과: ' + getYearsLabel(result) + getGoalYearText(result) + '. ';
+    status.insertAdjacentHTML('beforeend', '<a class="link" href="#resultCard">계산 결과 보기</a>');
+  } else {                                             // 분기: 다른 칸이 비어 있거나 잘못됨
+    status.textContent = '상승률 칸에 ' + rate.toFixed(1) + '%를 넣었습니다. 위 계산기의 빈 칸이나 오류를 고친 뒤 계산하기를 누르세요. ';
+    status.insertAdjacentHTML('beforeend', '<a class="link" href="#currentAsset">계산기로 가기</a>');
+  }
+}
+
+// 표 안 버튼 클릭 처리 (이벤트 위임)
+function handleHistoryClick(event) {
+  const button = event.target.closest('.history-apply');
+  if (button && !button.disabled) applyHistoryRate(Number(button.dataset.rate), button.dataset.label);
+}
+
+// 임기별 섹션을 준비합니다. 데이터 파일이 없으면 안내만 남깁니다.
+function initHistory() {
+  if (typeof SEOUL_TERM_DATA === 'undefined') {        // 분기: data/seoul-term-prices.js 를 못 불러옴
+    document.getElementById('historyBody').querySelector('td').textContent = '임기별 자료를 불러오지 못했습니다.';
+    return;
+  }
+  renderHistory();
+  document.getElementById('historyBody').addEventListener('click', handleHistoryClick);
+}
+
 // 이미지 파일이 없거나 불러오지 못하면 숨기고, 자리에는 색상 배경만 남깁니다.
 function markImageMissing(img) {
   img.hidden = true;
@@ -1129,6 +1237,7 @@ function init() {
   document.getElementById('resetButton').addEventListener('click', resetForm);
   watchImages();
   initGuMap();
+  initHistory();
   const chartCanvas = document.getElementById('chartCanvas');
   chartCanvas.addEventListener('pointermove', handleChartPointer);
   chartCanvas.addEventListener('pointerleave', hideChartPointer);

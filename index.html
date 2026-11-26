@@ -64,6 +64,7 @@
       <div class="nav__item"><a class="nav__link" href="#top">계산기</a></div>
       <div class="nav__item"><a class="nav__link" href="#map">구별 시세</a></div>
       <div class="nav__item"><a class="nav__link" href="#table">연도별 예상</a></div>
+      <div class="nav__item"><a class="nav__link" href="#history">임기별 변화</a></div>
       <div class="nav__item"><a class="nav__link" href="#method">계산 방식</a></div>
     </nav>
     <div class="nav__actions">
@@ -387,7 +388,42 @@
     </div>
   </section>
 
-  <!-- 4. 계산 방식과 유의사항 (배정된 모먼트 counter-rolls) -->
+<!-- 4. 대통령 임기별 서울 아파트 가격 변화: 한국부동산원 월간 지수, 연평균 비교, 상승률 칸에 참고값 적용 -->
+  <section class="section" id="history" aria-labelledby="history-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="history-h">대통령 임기별 서울 아파트 가격 변화</h2>
+        <p class="t-lead">한국부동산원 서울 아파트 매매가격지수로 임기마다 한 해 평균 몇 % 움직였는지 비교합니다. 임기 길이가 달라 연평균으로 견주며, 계산기의 상승률 칸에 참고값으로 넣어 볼 수 있습니다.</p>
+      </div>
+
+      <div class="history" id="historyBox">
+        <table class="history-table">
+          <caption class="sr-only">대통령 임기별 서울 아파트 매매가격지수 연평균·누적 상승률</caption>
+          <thead>
+            <tr>
+              <th scope="col">임기</th>
+              <th scope="col">연평균 상승률<span class="history-table__sub" id="historyAvgNote"></span></th>
+              <th scope="col">누적 상승률</th>
+              <th scope="col"><span class="sr-only">계산기에 적용</span></th>
+            </tr>
+          </thead>
+          <!-- 행은 script.js 의 renderHistory()가 data/seoul-term-prices.js 로 만듭니다 -->
+          <tbody id="historyBody">
+            <tr><td colspan="4">임기별 자료를 불러오는 중입니다.</td></tr>
+          </tbody>
+        </table>
+        <p class="history-status" id="historyStatus" role="status"></p>
+        <ul class="history-notes">
+          <li>임기 구분은 시기를 나누는 기준일 뿐이며, 가격 변화의 원인을 뜻하지 않습니다. 금리, 공급, 경기 같은 요인이 함께 작용합니다.</li>
+          <li>시작은 취임한 달의 직전 달, 끝은 직무가 끝난 달의 직전 달 지수입니다. 권한대행 기간은 어느 임기에도 넣지 않았습니다.</li>
+          <li>진행 중인 임기는 기간이 짧아 연평균이 크게 흔들릴 수 있습니다. 같은 기간이라도 통계(한국부동산원, KB 등)에 따라 수치가 다릅니다.</li>
+          <li id="historySource">출처: 한국부동산원 부동산통계정보시스템(R-ONE), 전국주택가격동향조사 (월) 매매가격지수_아파트, 서울.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 계산 방식과 유의사항 (배정된 모먼트 counter-rolls) -->
   <section class="section" id="method" aria-labelledby="method-h">
     <div class="wrap">
       <div class="section-head">
@@ -436,6 +472,7 @@
 <script type="module" src="assets/layout/layout.js"></script>
 <!-- 핵심 기능 (직접 작성) -->
 <script src="data/seoul-gu-prices.js" defer></script>
+<script src="data/seoul-term-prices.js" defer></script>
 <script src="script.js" defer></script>
 </body>
 </html>
