@@ -753,6 +753,7 @@ function runCalculation(options) {
   renderYearTable(result);
   renderProjectionChart(result, check.values);
   renderSimCompare(result);
+  refreshGuEstimates();
   saveLastInput(check.raw);
   status.textContent = '';
   return result;
@@ -783,6 +784,7 @@ function resetForm() {
   clearSimulation();
   clearLastInput();
   clearGuSelection();
+  refreshGuEstimates();
   document.getElementById('formStatus').textContent = '입력과 결과를 초기화했습니다.';
   document.getElementById(FIELDS[0].id).focus();
 }
@@ -823,17 +825,18 @@ function buildGuList() {
     button.className = 'gu-btn';
     button.dataset.gu = district.name;
     button.setAttribute('aria-pressed', 'false');
-    button.innerHTML = '<span class="gu-btn__name"></span><span class="gu-btn__price"></span>';
+    button.innerHTML = '<span class="gu-btn__name"></span><span class="gu-btn__price"></span><span class="gu-btn__years"></span>';
     button.querySelector('.gu-btn__name').textContent = district.name;
     item.appendChild(button);
     list.appendChild(item);
   });
 }
 
-// 현재 기준으로 버튼의 가격 글자와 지도 색을 다시 칠합니다.
+// 현재 기준으로 버튼의 가격·예상 기간 글자, 지도 색, 범례, 정렬을 다시 그립니다.
 function renderGuMap() {
   const basis = getPriceBasis();
   const prices = SEOUL_GU_DATA.districts.map(function (d) { return getGuPrice(d, basis); });
+  const values = readCalcValues();
 
   SEOUL_GU_DATA.districts.forEach(function (district) {
     const price = getGuPrice(district, basis);
@@ -842,9 +845,84 @@ function renderGuMap() {
     const label = document.querySelector('[data-gu-label="' + district.name + '"]');
     const button = document.querySelector('.gu-btn[data-gu="' + district.name + '"]');
     button.querySelector('.gu-btn__price').textContent = formatMoney(price);
+    button.querySelector('.gu-btn__years').textContent = values ? getYearsLabel(estimateGuResult(price, values)) : '';
     if (area) area.dataset.step = step;
     if (label) label.dataset.step = step;
   });
+  document.getElementById('guHint').hidden = !!values;
+  renderGuLegend(prices);
+  sortGuList();
+}
+
+// 계산기 칸에서 목표 가격을 뺀 값을 오류 표시 없이 읽습니다. 하나라도 잘못되면 null
+function readCalcValues() {
+  const values = {};
+  const ok = FIELDS.every(function (field) {
+    if (field.id === 'targetPrice') return true;       // 목표 가격은 구 가격으로 바꿔 넣으므로 건너뜀
+    const value = parseNumber(document.getElementById(field.id).value);
+    if (getFieldError(field, value) !== '') return false;
+    values[field.id] = value === null ? 0 : value;
+    return true;
+  });
+  return ok ? values : null;
+}
+
+// 현재 계산 조건에서 목표 가격만 이 구 가격으로 바꿔 계산합니다. (계산기와 같은 calculateYears 사용)
+function estimateGuResult(price, values) {
+  return calculateYears(Object.assign({}, values, { targetPrice: price }));
+}
+
+// 범례 금액을 짧게: "6.2억", "9,500만"
+function formatShortMoney(manwon) {
+  if (manwon >= 10000) return (Math.round(manwon / 1000) / 10).toLocaleString('ko-KR') + '억';
+  return Math.round(manwon).toLocaleString('ko-KR') + '만';
+}
+
+// 지도 색 5단계마다 실제 가격 구간(가장 낮은 값~가장 높은 값)을 범례로 보여 줍니다.
+function renderGuLegend(prices) {
+  const legend = document.getElementById('guLegend');
+  legend.replaceChildren();
+  for (let step = 0; step < 5; step++) {
+    const inStep = prices.filter(function (p) { return getColorStep(p, prices) === step; });
+    if (inStep.length === 0) continue;
+    const item = document.createElement('li');
+    const swatch = document.createElement('span');
+    swatch.className = 'gu-legend__swatch';
+    swatch.dataset.step = String(step);
+    item.appendChild(swatch);
+    item.appendChild(document.createTextNode(formatShortMoney(Math.min.apply(null, inStep)) + '–' + formatShortMoney(Math.max.apply(null, inStep))));
+    legend.appendChild(item);
+  }
+}
+
+// 정렬 선택(가나다순 / 빨리 달성하는 순 / 가격 낮은 순)대로 구 목록 순서를 바꿉니다.
+function sortGuList() {
+  const mode = document.getElementById('guSort').value;
+  const basis = getPriceBasis();
+  const values = readCalcValues();
+  const key = function (d) {
+    if (mode === 'name') return 0;
+    const price = getGuPrice(d, basis);
+    if (mode === 'price' || !values) return price;     // 분기: 계산 조건이 없으면 가격순으로 대신
+    const r = estimateGuResult(price, values);
+    return r.status === 'impossible' ? 1000 + price / 1e6 : r.years;
+  };
+  const list = document.getElementById('guList');
+  const sorted = SEOUL_GU_DATA.districts.slice().sort(function (a, b) {
+    return key(a) - key(b) || a.name.localeCompare(b.name, 'ko');
+  });
+  const current = [...list.querySelectorAll('.gu-btn')].map(function (b) { return b.dataset.gu; }).join();
+  if (sorted.map(function (d) { return d.name; }).join() === current) return;   // 분기: 순서가 같으면 옮기지 않음(포커스 유지)
+  sorted.forEach(function (d) {
+    list.appendChild(document.querySelector('.gu-btn[data-gu="' + d.name + '"]').parentElement);
+  });
+}
+
+// 계산 조건이 바뀐 뒤 구별 예상 기간과 상세를 새로 고칩니다.
+function refreshGuEstimates() {
+  if (typeof SEOUL_GU_DATA === 'undefined') return;
+  renderGuMap();
+  if (selectedGu) renderGuDetail(selectedGu);
 }
 
 // 선택 표시(버튼 aria-pressed, 지도 테두리)를 한 구에만 남깁니다. name이 ''이면 모두 해제
@@ -870,15 +948,24 @@ function getGuRank(name, basis) {
   return sorted.findIndex(function (d) { return d.name === name; }) + 1;
 }
 
-// 고른 구의 상세 정보(중간값 두 가지, 거래 건수, 순위)를 보여 줍니다.
+// 상세의 "현재 조건 예상 기간" 글자: "약 14년 (2040년)" 또는 입력 안내
+function getGuEstimateText(price) {
+  const values = readCalcValues();
+  if (!values) return '계산기에 자산과 월 저축액을 먼저 입력하세요';
+  const result = estimateGuResult(price, values);
+  return getYearsLabel(result) + getGoalYearText(result);
+}
+
+// 고른 구의 상세 정보(중간값 두 가지, 거래 건수, 순위, 현재 조건 예상 기간)를 보여 줍니다.
 function renderGuDetail(name) {
   const district = findDistrict(name);
   const basis = getPriceBasis();
   document.getElementById('guDetailName').textContent = name;
   document.getElementById('guDetailM84').textContent = district.m84Median > 0 ? formatMoney(district.m84Median) : '거래 없음';
-  document.getElementById('guDetailM84Count').textContent = '거래 ' + district.m84Count.toLocaleString('ko-KR') + '건';
+  document.getElementById('guDetailM84Count').textContent = district.m84Count > 0 ? '거래 ' + district.m84Count.toLocaleString('ko-KR') + '건' : '';
   document.getElementById('guDetailAll').textContent = formatMoney(district.allMedian);
-  document.getElementById('guDetailAllCount').textContent = '거래 ' + district.allCount.toLocaleString('ko-KR') + '건';
+  document.getElementById('guDetailAllCount').textContent = district.allCount > 0 ? '거래 ' + district.allCount.toLocaleString('ko-KR') + '건' : '';
+  document.getElementById('guDetailYears').textContent = getGuEstimateText(getGuPrice(district, basis));
   document.getElementById('guDetailRank').textContent = getGuRank(name, basis) + '위 (' + (basis === 'm84' ? '84㎡ 기준' : '모든 면적 기준') + ')';
   document.getElementById('guApply').textContent = formatMoney(getGuPrice(district, basis)) + '을 목표 가격으로 적용';
   document.getElementById('guDetailEmpty').hidden = true;
@@ -988,6 +1075,7 @@ function initGuMap() {
   document.getElementById('guSearch').addEventListener('input', handleGuSearch);
   document.getElementById('guSearch').addEventListener('keydown', handleGuSearchKey);
   document.getElementById('guApply').addEventListener('click', applySelectedGu);
+  document.getElementById('guSort').addEventListener('change', sortGuList);
   document.querySelectorAll('input[name="priceBasis"]').forEach(function (radio) {
     radio.addEventListener('change', handleBasisChange);
   });

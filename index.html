@@ -211,13 +211,25 @@
             <input type="search" id="guSearch" autocomplete="off" spellcheck="false" placeholder="예: 마포" aria-describedby="guCount">
             <p class="gu-count" id="guCount" aria-live="polite">25개 구</p>
           </div>
-          <fieldset class="gu-basis">
-            <legend>가격 기준</legend>
-            <label><input type="radio" name="priceBasis" value="m84" checked> 전용 84㎡ 안팎</label>
-            <label><input type="radio" name="priceBasis" value="all"> 모든 면적</label>
-          </fieldset>
+          <div class="gu-options">
+            <fieldset class="gu-basis">
+              <legend>가격 기준</legend>
+              <label><input type="radio" name="priceBasis" value="m84" checked> 전용 84㎡ 안팎</label>
+              <label><input type="radio" name="priceBasis" value="all"> 모든 면적</label>
+            </fieldset>
+            <div class="gu-sort">
+              <label for="guSort">정렬</label>
+              <select id="guSort">
+                <option value="name">가나다순</option>
+                <option value="fast">빨리 달성하는 순</option>
+                <option value="price">가격 낮은 순</option>
+              </select>
+            </div>
+          </div>
+          <p class="gu-hint" id="guHint">계산기에 현재 자산과 월 저축액을 넣으면 구마다 예상 기간을 함께 보여 줍니다.</p>
           <!-- 구 버튼 25개는 script.js 의 buildGuList()가 data/seoul-gu-prices.js 로 만듭니다 -->
           <ul class="gu-list" id="guList" aria-label="서울 25개 구 중간 거래가"></ul>
+          <p class="gu-source" id="guSource">출처: 국토교통부 실거래가 공개시스템, 아파트 매매 계약일 2025-11-27 ~ 2026-11-26, 해제 거래 제외. 구 경계: 통계청(2013).</p>
         </div>
         <div class="gu-map span-6 start-7">
           <!-- 지도는 마우스용 보조 화면(role="img" 한 장으로 읽힘). 키보드와 스크린리더는 왼쪽 구 버튼 목록으로 같은 기능을 씁니다 -->
@@ -277,11 +289,7 @@
               <text class="gu-map__label" data-gu-label="종로구" x="305.2" y="193.8">종로구</text>
             </g>
           </svg>
-          <div class="gu-legend" aria-hidden="true">
-            <span>낮음</span>
-            <span class="gu-legend__swatch" data-step="0"></span><span class="gu-legend__swatch" data-step="1"></span><span class="gu-legend__swatch" data-step="2"></span><span class="gu-legend__swatch" data-step="3"></span><span class="gu-legend__swatch" data-step="4"></span>
-            <span>높음 (25개 구를 5단계로 나눔)</span>
-          </div>
+          <ul class="gu-legend" id="guLegend" aria-label="지도 색 구간(중간 거래가)"></ul>
 
           <!-- 선택한 구의 상세: 고르기만 하면 표시되고, 적용 버튼을 눌러야 계산기에 들어감 -->
           <div class="gu-detail" id="guDetail" aria-labelledby="guDetailName">
@@ -292,12 +300,12 @@
                 <div class="gu-detail__row"><dt>전용 84㎡ 안팎 중간값</dt><dd><span id="guDetailM84"></span><span class="gu-detail__count" id="guDetailM84Count"></span></dd></div>
                 <div class="gu-detail__row"><dt>모든 면적 중간값</dt><dd><span id="guDetailAll"></span><span class="gu-detail__count" id="guDetailAllCount"></span></dd></div>
                 <div class="gu-detail__row"><dt>서울 25개 구 중 순위</dt><dd id="guDetailRank"></dd></div>
+                <div class="gu-detail__row gu-detail__row--estimate"><dt>현재 조건 예상 기간</dt><dd id="guDetailYears"></dd></div>
               </dl>
               <button class="btn btn--primary" type="button" id="guApply">목표 가격으로 적용</button>
             </div>
             <p class="gu-status" id="guStatus" role="status"></p>
           </div>
-          <p class="gu-source" id="guSource">출처: 국토교통부 실거래가 공개시스템, 아파트 매매 계약일 2025-11-27 ~ 2026-11-26, 해제 거래 제외. 구 경계: 통계청(2013).</p>
         </div>
       </div>
     </div>
