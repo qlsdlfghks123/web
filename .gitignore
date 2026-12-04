@@ -16,3 +16,4 @@ images/*.png
 /data/seoul-gu-map.svg.html
 /data/seoul-gu-prices.js
 /data/raw/boundary/seoul_municipalities_geo_simple.json
+/fonts/*.woff
