@@ -1,7 +1,7 @@
 /*
   내 집 마련 기간 계산기 - 핵심 기능 (직접 작성)
   계산, 검증, 렌더링, 저장은 모두 이 파일의 함수가 처리합니다.
-  assets/ 폴더의 스킬 키트 스크립트는 화면 연출(호버, 진입 모션)에만 쓰입니다.
+  라이브러리 없이 HTML, CSS, JavaScript만 사용합니다.
 */
 'use strict';
 
@@ -9,6 +9,7 @@
 const MAX_YEARS = 50;                          // 최대 계산 기간(년)
 const STORAGE_KEY = 'homeCalc.lastInput';      // localStorage 저장 키
 const BASE_YEAR = new Date().getFullYear();    // 계산 기준 연도(올해). 1년차 = 내년
+const TABLE_ROWS = 10;                         // 연도별 표에서 처음에 보여 줄 줄 수
 let lastCalcRaw = null;                        // 마지막으로 계산한 입력값(글자 그대로). 바뀌었는지 비교용
 
 // 입력 칸 정보: id, 오류 문구에 쓸 이름(을/은 조사 포함), 필수 여부
@@ -17,7 +18,7 @@ const FIELDS = [
   { id: 'monthlySaving', obj: '월 저축액을', subj: '월 저축액은', required: true },
   { id: 'targetPrice', obj: '목표 주택 가격을', subj: '목표 주택 가격은', required: true },
   { id: 'loanAmount', obj: '대출 가능 금액을', subj: '대출 가능 금액은', required: false },
-  { id: 'riseRate', obj: '연 주택 가격 상승률을', subj: '연 주택 가격 상승률은', required: true, max: 100 },
+  { id: 'riseRate', obj: '연 주택 가격 상승률을', subj: '연 주택 가격 상승률은', required: true, min: -20, max: 100 },
   { id: 'returnRate', obj: '연 저축 수익률을', subj: '연 저축 수익률은', required: true, max: 100 }
 ];
 
@@ -37,7 +38,8 @@ function getFieldError(field, value) {
     return field.required ? field.obj + ' 입력하세요.' : '';   // 선택 항목은 빈 값 허용
   }
   if (Number.isNaN(value)) return field.subj + ' 숫자로 입력하세요. 예: 5,000';
-  if (value < 0) return field.subj + ' 0 이상으로 입력하세요.';
+  const min = field.min || 0;                          // 집값 상승률만 음수(하락)를 허용
+  if (value < min) return field.subj + ' ' + min + ' 이상으로 입력하세요.';
   if (field.max !== undefined && value > field.max) return field.subj + ' ' + field.max + ' 이하로 입력하세요. 예: 3';
   if (field.id === 'targetPrice' && value <= 0) return '목표 주택 가격은 0보다 크게 입력하세요.';
   return '';
@@ -228,7 +230,7 @@ function renderYearsFigure(result) {
   const el = document.getElementById('resultTitle');
   const parts = { already: ['', '0', '년'], achieved: ['약 ', String(result.years), '년'], impossible: ['', String(MAX_YEARS), '년 초과'] };
   const texts = parts[result.status];
-  const classes = ['result-card__pre', 'result-card__num', 'result-card__unit'];
+  const classes = ['result-key__pre', 'result-key__num', 'result-key__unit'];
   el.replaceChildren();
   texts.forEach(function (text, i) {
     if (!text) return;                                 // 분기: "약"이 없는 상태
@@ -249,16 +251,10 @@ function renderStatement(result, basisText) {
   document.getElementById('factAsset').textContent = formatMoney(result.asset);
   document.getElementById('factLoan').textContent = formatMoney(result.loan);
   document.getElementById('factBudget').textContent = formatMoney(budget);
-  document.getElementById('factGapLabel').textContent = gap >= 0 ? '여유 금액' : '부족 금액';
+  document.getElementById('factGapLabel').textContent = gap >= 0 ? '목표 달성 후 여유 금액' : '부족 금액';
   document.getElementById('factGap').textContent = (gap >= 0 ? '+' : '−') + formatMoney(Math.abs(gap));
+  document.getElementById('factGap').dataset.tone = gap >= 0 ? 'good' : 'bad';
   document.getElementById('resultFacts').hidden = false;
-}
-
-// 결과 상태에 맞는 그림 하나만 보이게 합니다. (empty, already, achieved, impossible)
-function showStateArt(state) {
-  document.querySelectorAll('[data-state-art]').forEach(function (slot) {
-    slot.hidden = slot.dataset.stateArt !== state;
-  });
 }
 
 // 계산 결과를 결과 카드에 표시합니다. live가 false면(슬라이더를 끄는 중) 읽어 주기와 모션을 잠시 멈춥니다.
@@ -268,7 +264,6 @@ function renderResult(result, live) {
 
   document.getElementById('resultBody').setAttribute('aria-live', live === false ? 'off' : 'polite');
   card.dataset.state = result.status;
-  showStateArt(result.status);
   document.getElementById('resultLabel').textContent = message.status;
   renderYearsFigure(result);
   document.getElementById('resultYear').textContent = message.when;
@@ -276,7 +271,6 @@ function renderResult(result, live) {
   document.getElementById('resultText').textContent = message.text;
   document.getElementById('resultText').hidden = message.text === '';
   renderStatement(result, message.basis);
-  document.getElementById('resultActions').hidden = false;
 
   if (live !== false) playResultUpdate();
 }
@@ -301,7 +295,7 @@ function renderProgress(values) {
   document.getElementById('progressRate').textContent = text;
   document.getElementById('progressFill').style.width = (ratio * 100).toFixed(1) + '%';
   document.getElementById('progressGap').textContent = gap > 0
-    ? '지금 부족한 금액 ' + formatMoney(gap) + ' (목표 ' + formatMoney(values.targetPrice) + ' 중 ' + formatMoney(budget) + ' 확보)'
+    ? '목표 ' + formatMoney(values.targetPrice) + ' 중 ' + formatMoney(budget) + ' 확보'
     : '지금 자산과 대출 가능 금액으로 목표 가격을 모두 마련했습니다.';
   document.getElementById('resultProgress').hidden = false;
 }
@@ -311,7 +305,7 @@ function markResultFresh(isFresh) {
   const card = document.getElementById('resultCard');
   const note = document.getElementById('resultFreshness');
   card.dataset.stale = String(!isFresh);
-  note.textContent = isFresh ? '지금 입력값 기준의 결과입니다' : '입력값이 바뀌었습니다. 계산하기를 누르면 결과가 갱신됩니다';
+  note.textContent = isFresh ? '현재 입력값 기준' : '입력값이 바뀌었습니다. 다시 계산해 주세요';
   note.hidden = false;
 }
 
@@ -327,18 +321,16 @@ function isSameAsLastCalc() {
 function renderEmptyResult() {
   const card = document.getElementById('resultCard');
   card.dataset.state = 'empty';
-  showStateArt('empty');
-  document.getElementById('resultLabel').textContent = '값을 입력하면 목표까지 걸리는 기간을 보여 드립니다';
+  document.getElementById('resultLabel').textContent = '목표까지 예상 소요 기간';
   document.getElementById('resultTitle').hidden = true;
   document.getElementById('resultYear').hidden = true;
-  document.getElementById('resultText').textContent = '현재 자산, 월 저축액, 목표 주택 가격을 넣고 계산하기를 누르세요.';
+  document.getElementById('resultText').textContent = '조건을 입력하고 계산하기를 누르면 여기에 결과가 나옵니다.';
   document.getElementById('resultText').hidden = false;
   document.getElementById('resultFacts').hidden = true;
   document.getElementById('resultProgress').hidden = true;
   document.getElementById('resultFreshness').hidden = true;
   card.dataset.stale = 'false';
   lastCalcRaw = null;
-  document.getElementById('resultActions').hidden = true;
 }
 
 // 표에 안내 문구 한 줄만 넣습니다. (계산 전, 이미 달성)
@@ -347,40 +339,61 @@ function renderTableMessage(text) {
   const row = document.createElement('tr');
   const cell = document.createElement('td');
   row.className = 'year-table__empty';
-  cell.colSpan = 5;
+  cell.colSpan = 4;
   cell.textContent = text;
   row.appendChild(cell);
   body.replaceChildren(row);
+  document.getElementById('yearTableMore').hidden = true;
 }
 
-// 연도별 표를 그립니다. 달성 연도까지만(달성 불가면 50년 전체) 보여 줍니다.
+// 만원 단위 금액을 표에 쓸 억원 글자로 바꿉니다. 예: 73920 → "7.39"
+function formatEok(manwon) {
+  return (manwon / 10000).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// 표의 한 줄을 만듭니다. 달성한 해는 색과 함께 "달성" 글자로도 표시합니다.
+function createYearRow(row, loan, isGoal) {
+  const tr = document.createElement('tr');
+  const th = document.createElement('th');
+  th.scope = 'row';
+  th.textContent = String(BASE_YEAR + row.year);
+  tr.appendChild(th);
+  [formatEok(row.price), formatEok(row.asset + loan), isGoal ? '달성' : formatEok(row.shortage)].forEach(function (text) {
+    const td = document.createElement('td');
+    td.textContent = text;
+    tr.appendChild(td);
+  });
+  if (isGoal) tr.className = 'is-goal';
+  return tr;
+}
+
+// 처음에 보여 줄 10년을 고릅니다. 달성하면 달성 직전 10년, 50년 안에 못 하면 처음 10년
+function getShortRows(result) {
+  return result.status === 'achieved' ? result.rows.slice(-TABLE_ROWS) : result.rows.slice(0, TABLE_ROWS);
+}
+
+// 연도별 표를 그립니다. 10년만 보여 주고, 버튼을 누르면 전체를 펼칩니다.
 function renderYearTable(result) {
-  const body = document.getElementById('yearTableBody');
+  const more = document.getElementById('yearTableMore');
   if (result.rows.length === 0) {                     // 분기: 시작 시점에 이미 달성
-    renderTableMessage('시작 시점에 이미 목표 금액을 보유하고 있어 0년입니다. 표로 보여 줄 연도가 없습니다.');
+    renderTableMessage('이미 목표 금액을 보유하고 있어 표로 보여 줄 연도가 없습니다.');
     return;
   }
-  const lastYear = result.rows[result.rows.length - 1].year;
-  const fragment = document.createDocumentFragment();
+  const isOpen = more.getAttribute('aria-expanded') === 'true';
+  const rows = isOpen ? result.rows : getShortRows(result);
+  const body = document.getElementById('yearTableBody');
+  body.replaceChildren.apply(body, rows.map(function (row) {
+    return createYearRow(row, result.loan, result.status === 'achieved' && row.year === result.years);
+  }));
+  more.hidden = result.rows.length <= TABLE_ROWS;
+  more.textContent = isOpen ? '10년만 보기' : '전체 연도별 전망 보기 (' + result.rows.length + '년)';
+}
 
-  result.rows.forEach(function (row) {
-    const tr = document.createElement('tr');
-    const isGoal = result.status === 'achieved' && row.year === lastYear;
-    const cells = [formatMoney(row.price), formatMoney(row.asset), formatMoney(row.asset + result.loan),
-      isGoal ? '없음 (달성)' : formatMoney(row.shortage)];
-    const th = document.createElement('th');
-    th.scope = 'row';
-    th.textContent = row.year + '년차 (' + (BASE_YEAR + row.year) + ')';
-    tr.appendChild(th);
-    cells.forEach(function (text) {
-      const td = document.createElement('td');
-      td.textContent = text;
-      tr.appendChild(td);
-    });
-    if (isGoal) tr.className = 'is-goal';               // 달성한 해 강조 (글자로도 "달성" 표시)
-    fragment.appendChild(tr);
-  });
-  body.replaceChildren(fragment);
+// "전체 연도별 전망 보기" 버튼: 표를 펼치거나 접습니다.
+function toggleYearTable() {
+  const more = document.getElementById('yearTableMore');
+  more.setAttribute('aria-expanded', String(more.getAttribute('aria-expanded') !== 'true'));
+  renderYearTable(lastChart.result);
 }
 
 // ===== 3-2. 연도별 추이 선 그래프 (SVG를 직접 그림, 라이브러리 없음) =====
@@ -420,13 +433,13 @@ function createSvgEl(tag, attrs, text) {
 
 // 그래프 크기와 좌표 변환 함수를 만듭니다. 목표 지점이 오른쪽 끝에 붙지 않도록 x축 끝에 여유를 둡니다.
 function getChartFrame(seriesList, width) {
-  const height = width < 520 ? 260 : 340;
-  const pad = { left: 56, right: 24, top: 20, bottom: 52 };
+  const height = width < 520 ? 320 : 420;
+  const pad = { left: 60, right: 20, top: 64, bottom: 40 };    // 위쪽은 목표 표시 글자 자리
   const lastYear = Math.max(1, Math.max.apply(null, seriesList.map(function (s) { return s[s.length - 1].year; })));
   const endYear = lastYear + Math.max(1, Math.round(lastYear * 0.1));
   const all = [].concat.apply([], seriesList);
   const maxValue = Math.max.apply(null, all.map(function (p) { return Math.max(p.price, p.budget); }));
-  const step = getNiceStep(maxValue, 4);
+  const step = getNiceStep(maxValue, 5);
   const top = Math.ceil((maxValue * 1.08) / step) * step;   // 위쪽에도 글자 자리를 조금 남김
   return {
     width: width, height: height, pad: pad, step: step, top: top, lastYear: lastYear, endYear: endYear,
@@ -435,19 +448,18 @@ function getChartFrame(seriesList, width) {
   };
 }
 
-// 가로 눈금선·금액, 아래쪽 "10년 / 2036" 두 줄 연도 글자를 그립니다.
-function drawChartAxes(svg, f) {
+// 가로 눈금선·금액과 아래쪽 연도를 그립니다. 목표를 달성하는 해는 굵게, 겹치는 연도는 뺍니다.
+function drawChartAxes(svg, f, goalYear) {
   for (let v = 0; v <= f.top; v += f.step) {
     svg.appendChild(createSvgEl('line', { class: 'chart__grid', x1: f.pad.left, x2: f.width - f.pad.right, y1: f.y(v), y2: f.y(v) }));
-    svg.appendChild(createSvgEl('text', { class: 'chart__tick', x: f.pad.left - 10, y: f.y(v), 'text-anchor': 'end', 'dominant-baseline': 'middle' }, v === 0 ? '0' : formatAxisMoney(v)));
+    svg.appendChild(createSvgEl('text', { class: 'chart__tick', x: f.pad.left - 12, y: f.y(v), 'text-anchor': 'end', 'dominant-baseline': 'middle' }, v === 0 ? '0억' : formatAxisMoney(v)));
   }
-  const every = f.lastYear <= 10 ? (f.width < 520 ? 2 : 1) : f.lastYear <= 25 ? 5 : 10;
+  const every = [1, 2, 5, 10, 20].find(function (n) { return f.x(n) - f.x(0) >= 64; }) || 20;
   for (let year = 0; year <= f.lastYear; year += every) {
-    const label = createSvgEl('text', { class: 'chart__tick', x: f.x(year), y: f.height - 30, 'text-anchor': 'middle' });
-    label.appendChild(createSvgEl('tspan', { x: f.x(year) }, year === 0 ? '현재' : year + '년'));
-    label.appendChild(createSvgEl('tspan', { class: 'chart__tick-sub', x: f.x(year), dy: 17 }, String(BASE_YEAR + year)));
-    svg.appendChild(label);
+    if (goalYear && Math.abs(f.x(year) - f.x(goalYear)) < 52) continue;
+    svg.appendChild(createSvgEl('text', { class: 'chart__tick', x: f.x(year), y: f.height - 10, 'text-anchor': 'middle' }, String(BASE_YEAR + year)));
   }
+  if (goalYear) svg.appendChild(createSvgEl('text', { class: 'chart__tick chart__tick--goal', x: f.x(goalYear), y: f.height - 10, 'text-anchor': 'middle' }, String(BASE_YEAR + goalYear)));
 }
 
 // 점 목록의 한 값(price, budget, asset)을 선으로 그립니다.
@@ -465,32 +477,32 @@ function drawShortfallArea(svg, f, series) {
   svg.appendChild(createSvgEl('polygon', { class: 'chart__gap', points: top.concat(bottom).join(' ') }));
 }
 
-// 글자 폭을 대략 계산합니다. (한글 약 14px, 숫자·기호 약 8px)
-function estimateTextWidth(text) {
-  return [...text].reduce(function (sum, ch) { return sum + (/[가-힣]/.test(ch) ? 14 : 8); }, 0);
+// 색칠한 곳이 넉넉하면 그 안에 "부족한 금액"이라고 적습니다.
+function drawShortfallText(svg, f, series) {
+  const p = series[Math.floor(series.length / 4)];
+  if (f.y(p.budget) - f.y(p.price) < 44 || f.x(p.year) < f.pad.left + 50) return;
+  svg.appendChild(createSvgEl('text', { class: 'chart__gap-text', x: f.x(p.year), y: (f.y(p.price) + f.y(p.budget)) / 2, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, '부족한 금액'));
 }
 
-// 목표 달성 지점: 수직선 + 링 마커 + 연도·기간·가격 글자. variant 'base'는 기준 조건(회색 점선)
-function drawGoalMarker(svg, f, point, variant) {
+// 바꾸기 전 조건의 달성 연도를 회색 점선으로 그립니다.
+function drawBaseMarker(svg, f, point) {
+  const x = f.x(point.year);
+  const toLeft = x > f.width * 0.6;
+  svg.appendChild(createSvgEl('line', { class: 'chart__goal-line chart__goal-line--base', x1: x, x2: x, y1: f.y(point.budget), y2: f.height - f.pad.bottom }));
+  svg.appendChild(createSvgEl('text', { class: 'chart__base-text', x: toLeft ? x - 8 : x + 8, y: f.height - f.pad.bottom - 12, 'text-anchor': toLeft ? 'end' : 'start' }, '기존 ' + (BASE_YEAR + point.year)));
+}
+
+// 목표 달성 지점: 큰 점, 아래로 내린 점선, 위쪽의 "목표 달성 · 8년" 글자 상자
+function drawGoalMarker(svg, f, point) {
   const x = f.x(point.year);
   const y = f.y(point.budget);
-  const isBase = variant === 'base';
-  const lines = isBase ? ['기준 ' + (BASE_YEAR + point.year) + '년']
-    : [(BASE_YEAR + point.year) + '년 달성', point.year + '년 뒤 · ' + formatMoney(point.price)];
-  const toLeft = x > f.width * 0.6;
-  const tx = toLeft ? x - 12 : x + 12;
-  const ty = isBase ? f.height - f.pad.bottom - 12 : f.pad.top + 16;
-  svg.appendChild(createSvgEl('line', { class: isBase ? 'chart__goal-line chart__goal-line--base' : 'chart__goal-line', x1: x, x2: x, y1: f.pad.top, y2: f.height - f.pad.bottom }));
-  if (!isBase) {
-    svg.appendChild(createSvgEl('circle', { class: 'chart__goal-ring', cx: x, cy: y, r: 9 }));
-    svg.appendChild(createSvgEl('circle', { class: 'chart__goal-dot', cx: x, cy: y, r: 4 }));
-  }
-  const width = Math.max.apply(null, lines.map(estimateTextWidth)) + 12;
-  const rectX = Math.max(f.pad.left, toLeft ? tx - width + 6 : tx - 6);   // 축 글자를 가리지 않게 그래프 안쪽으로
-  svg.appendChild(createSvgEl('rect', { class: 'chart__goal-bg', x: rectX, y: ty - 15, width: width, height: lines.length * 20 + 6 }));
-  lines.forEach(function (text, i) {
-    svg.appendChild(createSvgEl('text', { class: i === 0 && !isBase ? 'chart__goal-text' : 'chart__goal-sub', x: tx, y: ty + i * 20, 'text-anchor': toLeft ? 'end' : 'start' }, text));
-  });
+  const text = '목표 달성 · ' + point.year + '년';
+  const width = text.length * 11 + 32;
+  const left = Math.min(Math.max(x - width / 2, f.pad.left), f.width - width);   // 그래프 밖으로 나가지 않게
+  svg.appendChild(createSvgEl('line', { class: 'chart__goal-line', x1: x, x2: x, y1: y, y2: f.height - f.pad.bottom }));
+  svg.appendChild(createSvgEl('circle', { class: 'chart__goal-dot', cx: x, cy: y, r: 10 }));
+  svg.appendChild(createSvgEl('rect', { class: 'chart__goal-bg', x: left, y: y - 62, width: width, height: 42, rx: 21 }));
+  svg.appendChild(createSvgEl('text', { class: 'chart__goal-text', x: left + width / 2, y: y - 40, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, text));
 }
 
 // 그래프 대신 안내 문구만 보여 줍니다. (계산 전, 이미 달성)
@@ -501,14 +513,18 @@ function renderChartMessage(text) {
   document.getElementById('chartCanvas').replaceChildren(empty);
   document.getElementById('chartReadout').hidden = true;
   document.getElementById('chartKeyBase').hidden = true;
+  document.getElementById('chartGoal').hidden = true;
   lastChart = null;
 }
 
 // 기준 조건과 지금 조건이 다르면 기준 조건의 점 목록을 돌려줍니다. (같으면 null)
-function getBaselineSeries(values) {
+function getBaselineSeries(values, lastYear) {
   if (!baseline || baseline.result.rows.length === 0) return null;
   const same = FIELDS.every(function (field) { return baseline.values[field.id] === values[field.id]; });
-  return same ? null : buildChartSeries(baseline.result, baseline.values);
+  if (same) return null;
+  const series = buildChartSeries(baseline.result, baseline.values);
+  if (baseline.result.status !== 'impossible') return series;
+  return series.filter(function (p) { return p.year <= lastYear; });   // 50년치 선 때문에 지금 그래프가 눌리지 않게
 }
 
 // 스크린리더용 그래프 요약 문장
@@ -528,22 +544,25 @@ function renderProjectionChart(result, values) {
   }
   const canvas = document.getElementById('chartCanvas');
   const series = buildChartSeries(result, values);
-  const baseSeries = getBaselineSeries(values);
+  const baseSeries = getBaselineSeries(values, series[series.length - 1].year);
   const f = getChartFrame(baseSeries ? [series, baseSeries] : [series], canvas.clientWidth || 640);
   const svg = createSvgEl('svg', { class: 'chart__svg', viewBox: '0 0 ' + f.width + ' ' + f.height, width: f.width, height: f.height, role: 'img', 'aria-label': getChartSummary(result, series) });
 
-  drawChartAxes(svg, f);
+  drawChartAxes(svg, f, result.status === 'achieved' ? result.years : null);
   drawShortfallArea(svg, f, series);
+  drawShortfallText(svg, f, series);
   if (baseSeries) drawChartLine(svg, f, baseSeries, 'budget', 'chart__line--base');
   if (result.loan > 0) drawChartLine(svg, f, series, 'asset', 'chart__line--asset');
   drawChartLine(svg, f, series, 'price', 'chart__line--price');
   drawChartLine(svg, f, series, 'budget', 'chart__line--budget');
-  if (baseSeries && baseline.result.status === 'achieved') drawGoalMarker(svg, f, baseSeries[baseSeries.length - 1], 'base');
-  if (result.status === 'achieved') drawGoalMarker(svg, f, series[series.length - 1], 'current');
+  if (baseSeries && baseline.result.status === 'achieved') drawBaseMarker(svg, f, baseSeries[baseSeries.length - 1]);
+  if (result.status === 'achieved') drawGoalMarker(svg, f, series[series.length - 1]);
   svg.appendChild(createSvgEl('line', { class: 'chart__cursor', id: 'chartCursor', x1: 0, x2: 0, y1: f.pad.top, y2: f.height - f.pad.bottom, visibility: 'hidden' }));
 
   document.getElementById('chartKeyAsset').hidden = result.loan <= 0;
   document.getElementById('chartKeyBase').hidden = !baseSeries;
+  document.getElementById('chartGoalYear').textContent = result.status === 'achieved' ? (BASE_YEAR + result.years) + '년' : MAX_YEARS + '년 초과';
+  document.getElementById('chartGoal').hidden = false;
   canvas.replaceChildren(svg);
   lastChart = { result: result, values: values, series: series, frame: f };
 }
@@ -584,7 +603,7 @@ function redrawChartOnResize() {
 
 const SIM_CONTROLS = [
   { id: 'simMonthly', field: 'monthlySaving', max: 1000, step: 10 },
-  { id: 'simRise', field: 'riseRate', max: 10, step: 0.1, limit: 100 },
+  { id: 'simRise', field: 'riseRate', min: -5, max: 10, step: 0.1, limit: 100 },
   { id: 'simReturn', field: 'returnRate', max: 10, step: 0.1, limit: 100 }
 ];
 let baseline = null;                                   // 마지막으로 직접 계산한 결과와 조건
@@ -598,7 +617,9 @@ function formatSimValue(control, value) {
 function updateSliderLabel(control, value) {
   const text = formatSimValue(control, value);
   document.getElementById(control.id + 'Out').textContent = text;
-  document.getElementById(control.id).setAttribute('aria-valuetext', text);
+  const slider = document.getElementById(control.id);
+  slider.setAttribute('aria-valuetext', text);
+  slider.style.setProperty('--fill', ((value - slider.min) / (slider.max - slider.min)) * 100 + '%');   // 손잡이 왼쪽을 색으로 채움
 }
 
 // 계산기 값에 맞춰 슬라이더 위치와 최대값을 맞추고 켭니다. 입력값이 기본 최대보다 크면 범위를 늘립니다.
@@ -608,11 +629,13 @@ function syncSliders(values) {
     const value = values[control.field];
     const wanted = Math.max(control.max, Math.ceil((value * 1.5) / (control.step * 10)) * control.step * 10);
     const max = control.limit ? Math.min(control.limit, wanted) : wanted;   // 비율은 검증 상한(100%)을 넘지 않게
+    const min = Math.min(control.min || 0, Math.floor(value));
+    slider.min = String(min);
     slider.max = String(max);
     slider.value = String(value);
     slider.disabled = false;
     updateSliderLabel(control, value);
-    document.getElementById(control.id + 'Min').textContent = formatSimValue(control, 0);
+    document.getElementById(control.id + 'Min').textContent = formatSimValue(control, min);
     document.getElementById(control.id + 'Max').textContent = formatSimValue(control, max);
   });
   document.getElementById('simIntro').textContent = '슬라이더를 움직이면 위 결과와 그래프, 표가 바로 바뀝니다.';
@@ -669,8 +692,8 @@ function renderSimCompare(current) {
   const delta = document.getElementById('simDelta');
   delta.textContent = diff.text;
   delta.dataset.tone = diff.tone;
-  document.getElementById('simBase').textContent = '기준 ' + getYearsLabel(baseline.result) + getGoalYearText(baseline.result)
-    + ' → 현재 ' + getYearsLabel(current) + getGoalYearText(current);
+  document.getElementById('simBase').textContent = '기존 ' + getYearsLabel(baseline.result) + getGoalYearText(baseline.result)
+    + ' → 변경 ' + getYearsLabel(current) + getGoalYearText(current);
   document.getElementById('simCompare').hidden = false;
 }
 
@@ -783,11 +806,6 @@ function handleSubmit(event) {
   runCalculation();
 }
 
-// "다시 계산" 버튼: 입력을 그대로 두고 다시 계산합니다.
-function handleRecalc() {
-  runCalculation();
-}
-
 // 입력과 결과를 비우고 첫 입력칸으로 포커스를 옮깁니다.
 function resetForm() {
   const form = document.getElementById('calcForm');
@@ -807,76 +825,79 @@ function resetForm() {
   document.getElementById(FIELDS[0].id).focus();
 }
 
-// ===== 6. 서울 구별 실거래가 지도 =====
-// 데이터: data/seoul-gu-prices.js 의 SEOUL_GU_DATA (구별 중간 거래가, 만원)
+// ===== 6. 지역별 실거래가 지도 =====
+// 데이터: data/korea-prices.js 의 KOREA_DATA (가격, 만원), data/korea-map.js 의 KOREA_MAP (지도 모양)
+// 흐름: 전국 지도에서 시도를 고르면 openRegion()이 그 시도의 시군구 지도로 바꾸고, 시군구를 고르면 상세를 보여 줍니다.
+
+let openedRegion = null;                               // 지금 연 시도 (null = 전국 지도)
+let selectedGu = '';                                   // 지금 고른 시군구 이름 ('' = 없음)
+let placeSort = { key: 'price', down: true };          // 목록 정렬: name(이름) / years(소요 기간) / price(가격), down은 큰 것부터
+let mapZoom = { scale: 1, x: 0, y: 0 };                // 지도 확대 배율과 보이는 부분의 왼쪽 위 위치
+let mapDrag = null;                                    // 확대한 지도를 끌고 있을 때의 정보
 
 // 선택된 가격 기준을 돌려줍니다. 'm84'(전용 84㎡ 안팎) 또는 'all'(모든 면적)
 function getPriceBasis() {
   return document.querySelector('input[name="priceBasis"]:checked').value;
 }
 
-// 구 하나의 가격을 기준에 맞게 돌려줍니다. 84㎡ 거래가 없으면 모든 면적 값을 씁니다.
-function getGuPrice(district, basis) {
-  if (basis === 'm84' && district.m84Median > 0) return district.m84Median;
-  return district.allMedian;
+// 지역 하나의 가격을 기준에 맞게 돌려줍니다. 84㎡ 거래가 없으면 모든 면적 값, 거래가 아예 없으면 0
+function getGuPrice(place, basis) {
+  if (basis === 'm84' && place.m84Median > 0) return place.m84Median;
+  return place.allMedian;
 }
 
-// 이름으로 구 데이터를 찾습니다.
+// id로 시도 가격 데이터를 찾습니다.
+function findRegion(id) {
+  return KOREA_DATA.regions.find(function (r) { return r.id === id; });
+}
+
+// 지금 연 시도에서 이름으로 시군구 데이터를 찾습니다.
 function findDistrict(name) {
-  return SEOUL_GU_DATA.districts.find(function (d) { return d.name === name; });
+  return openedRegion.districts.find(function (d) { return d.name === name; });
 }
 
-// 25개 구 가운데 몇 번째로 비싼지에 따라 0~4단계 색 번호를 돌려줍니다.
-function getColorStep(price, prices) {
-  const sorted = prices.slice().sort(function (a, b) { return a - b; });
-  const rank = sorted.indexOf(price);                  // 0(가장 낮음) ~ 24(가장 높음)
-  return Math.min(4, Math.floor(rank * 5 / sorted.length));
+// 범례와 이름표 금액을 짧게: "6.2억", "9,500만"
+function formatShortMoney(manwon) {
+  if (manwon === 0) return '거래 없음';
+  if (manwon >= 10000) return (Math.round(manwon / 1000) / 10).toLocaleString('ko-KR') + '억';
+  return Math.round(manwon).toLocaleString('ko-KR') + '만';
 }
 
-// 구 버튼 25개를 만듭니다. (처음 한 번)
-function buildGuList() {
-  const list = document.getElementById('guList');
-  SEOUL_GU_DATA.districts.forEach(function (district) {
-    const item = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'gu-btn';
-    button.dataset.gu = district.name;
-    button.setAttribute('aria-pressed', 'false');
-    button.innerHTML = '<span class="gu-btn__name"></span><span class="gu-btn__price"></span><span class="gu-btn__years"></span>';
-    button.querySelector('.gu-btn__name').textContent = district.name;
-    item.appendChild(button);
-    list.appendChild(item);
-  });
+// 값들을 비슷한 크기끼리 최대 5묶음으로 나누고, 묶음마다 시작 값을 돌려줍니다. (자연 구분법)
+// 묶음 안의 차이가 가장 작아지는 자리를 찾습니다. 비싼 곳 한두 곳에 끌려가지 않게 로그로 비교합니다.
+function getClassStarts(values) {
+  const sorted = [...new Set(values)].sort(function (a, b) { return a - b; });
+  const logs = sorted.map(function (v) { return Math.log(v + 1); });
+  const spread = function (from, to) {                 // from번째부터 to번째까지 한 묶음으로 묶었을 때의 흩어짐
+    const part = logs.slice(from, to + 1);
+    const mean = part.reduce(function (a, b) { return a + b; }, 0) / part.length;
+    return part.reduce(function (sum, v) { return sum + (v - mean) * (v - mean); }, 0);
+  };
+  let best = sorted.map(function (_, end) { return { cost: spread(0, end), starts: [0] }; });   // best[end]: end번째까지 나눈 가장 좋은 방법
+  for (let count = 2; count <= Math.min(5, sorted.length); count++) {
+    best = best.map(function (_, end) {
+      let pick = { cost: Infinity, starts: [] };
+      for (let from = count - 1; from <= end; from++) {
+        const cost = best[from - 1].cost + spread(from, end);
+        if (cost < pick.cost) pick = { cost: cost, starts: best[from - 1].starts.concat(from) };
+      }
+      return pick;
+    });
+  }
+  return best.length ? best[best.length - 1].starts.map(function (i) { return sorted[i]; }) : [];
 }
 
-// 현재 기준으로 버튼의 가격·예상 기간 글자, 지도 색, 범례, 정렬을 다시 그립니다.
-function renderGuMap() {
-  const basis = getPriceBasis();
-  const prices = SEOUL_GU_DATA.districts.map(function (d) { return getGuPrice(d, basis); });
-  const values = readCalcValues();
-
-  SEOUL_GU_DATA.districts.forEach(function (district) {
-    const price = getGuPrice(district, basis);
-    const step = String(getColorStep(price, prices));
-    const area = document.querySelector('.gu-map__area[data-gu="' + district.name + '"]');
-    const label = document.querySelector('[data-gu-label="' + district.name + '"]');
-    const button = document.querySelector('.gu-btn[data-gu="' + district.name + '"]');
-    button.querySelector('.gu-btn__price').textContent = formatMoney(price);
-    button.querySelector('.gu-btn__years').textContent = values ? getYearsLabel(estimateGuResult(price, values)) : '';
-    if (area) area.dataset.step = step;
-    if (label) label.dataset.step = step;
-  });
-  document.getElementById('guHint').hidden = !!values;
-  renderGuLegend(prices);
-  sortGuList();
+// 값이 들어가는 묶음의 색 번호(0~4). 묶음이 5개보다 적으면 가운데 색을 써서 차이를 부풀리지 않습니다.
+function getColorStep(value, starts) {
+  const index = starts.filter(function (start) { return start <= value; }).length - 1;
+  return index + Math.floor((5 - starts.length) / 2);
 }
 
 // 계산기 칸에서 목표 가격을 뺀 값을 오류 표시 없이 읽습니다. 하나라도 잘못되면 null
 function readCalcValues() {
   const values = {};
   const ok = FIELDS.every(function (field) {
-    if (field.id === 'targetPrice') return true;       // 목표 가격은 구 가격으로 바꿔 넣으므로 건너뜀
+    if (field.id === 'targetPrice') return true;       // 목표 가격은 지역 가격으로 바꿔 넣으므로 건너뜀
     const value = parseNumber(document.getElementById(field.id).value);
     if (getFieldError(field, value) !== '') return false;
     values[field.id] = value === null ? 0 : value;
@@ -885,216 +906,552 @@ function readCalcValues() {
   return ok ? values : null;
 }
 
-// 현재 계산 조건에서 목표 가격만 이 구 가격으로 바꿔 계산합니다. (계산기와 같은 calculateYears 사용)
+// 현재 계산 조건에서 목표 가격만 이 지역 가격으로 바꿔 계산합니다. (계산기와 같은 calculateYears 사용)
 function estimateGuResult(price, values) {
   return calculateYears(Object.assign({}, values, { targetPrice: price }));
 }
 
-// 범례 금액을 짧게: "6.2억", "9,500만"
-function formatShortMoney(manwon) {
-  if (manwon >= 10000) return (Math.round(manwon / 1000) / 10).toLocaleString('ko-KR') + '억';
-  return Math.round(manwon).toLocaleString('ko-KR') + '만';
+// 목록과 지도에 쓰는 소요 기간 글자: "즉시 마련 가능", "약 3년 소요", "50년 안에 어려움"
+function getWaitLabel(result) {
+  if (result.status === 'already') return '즉시 마련 가능';
+  return result.status === 'impossible' ? MAX_YEARS + '년 안에 어려움' : '약 ' + result.years + '년 소요';
 }
 
-// 지도 색 5단계마다 실제 가격 구간(가장 낮은 값~가장 높은 값)을 범례로 보여 줍니다.
-function renderGuLegend(prices) {
-  const legend = document.getElementById('guLegend');
-  legend.replaceChildren();
-  for (let step = 0; step < 5; step++) {
-    const inStep = prices.filter(function (p) { return getColorStep(p, prices) === step; });
-    if (inStep.length === 0) continue;
+// 지도에 칠할 값: 가격 또는 소요 기간(년). 칠할 수 없으면 null, 50년 안에 어려우면 51
+function getMapValue(place, metric, basis, values) {
+  const price = getGuPrice(place, basis);
+  if (price === 0 || (metric === 'years' && !values)) return null;
+  if (metric === 'price') return price;
+  const result = estimateGuResult(price, values);
+  return result.status === 'impossible' ? MAX_YEARS + 1 : result.years;
+}
+
+// ----- 6-1. 지도 그리기 (전국 지도와 시군구 지도가 같은 함수를 씀) -----
+
+// "수원시 영통구"는 지도에서 "영통구"로 짧게 적습니다.
+function getShortName(name) {
+  return name.split(' ').pop();
+}
+
+// 지도 하나를 그려 boxId 안에 넣습니다. 전국 지도의 구역에는 data-region(시도 id), 시군구 지도의 구역에는 data-gu(이름)를 답니다.
+function buildMap(boxId, view, label) {
+  const svg = createSvgEl('svg', { class: 'area-map__svg', viewBox: '0 0 ' + view.w + ' ' + view.h, role: 'img', focusable: 'false',
+    'aria-label': label + ' 아파트 중간 거래가에 따라 옅은 녹색부터 진한 녹색까지 5단계로 칠한 지도. 같은 내용을 지역 목록에서 고를 수 있습니다.' });
+  const areas = createSvgEl('g', {});
+  const labels = createSvgEl('g', { class: 'area-map__labels' });
+  view.areas.forEach(function (area) {
+    const key = area.id || area.name;
+    const text = getShortName(area.name);
+    if (area.inset) areas.appendChild(createSvgEl('rect', { class: 'area-map__inset', x: area.inset[0], y: area.inset[1], width: area.inset[2], height: area.inset[3], rx: 6 }));
+    const path = createSvgEl('path', { class: 'area-map__area', d: area.d, 'data-key': key });
+    path.setAttribute(area.id ? 'data-region' : 'data-gu', key);
+    areas.appendChild(path);
+    labels.appendChild(createSvgEl('text', { class: 'area-map__label' + (area.out ? ' is-out' : ''), x: area.x, y: area.y, 'data-key': key, 'data-room': area.id ? 999 : area.room }, text));
+  });
+  // 테두리 강조선: 이웃 구역에 가리지 않게 맨 위에 따로 그림
+  areas.append(createSvgEl('path', { class: 'area-map__ring area-map__ring--hover', d: '' }), createSvgEl('path', { class: 'area-map__ring area-map__ring--picked', d: '' }));
+  svg.append(areas, labels);
+  document.getElementById(boxId).replaceChildren(svg);
+}
+
+// 구역 하나에 강조 테두리를 두릅니다. kind: 'hover'(마우스) 또는 'picked'(선택). key가 ''이면 지움
+function outlineArea(boxId, kind, key) {
+  const box = document.getElementById(boxId);
+  const ring = box.querySelector('.area-map__ring--' + kind);
+  const area = key ? box.querySelector('.area-map__area[data-key="' + key + '"]') : null;
+  if (ring) ring.setAttribute('d', area ? area.getAttribute('d') : '');
+}
+
+// 지금 보기 설정으로 지도 하나를 칠하고 범례를 맞춥니다. places: 시도 목록 또는 시군구 목록
+function paintMap(boxId, places) {
+  const basis = getPriceBasis();
+  const metric = document.querySelector('input[name="mapMetric"]:checked').value;
+  const values = readCalcValues();
+  const found = places.map(function (place) { return getMapValue(place, metric, basis, values); });
+  const known = found.filter(function (v) { return v !== null; });
+  const starts = getClassStarts(known);
+  places.forEach(function (place, i) {
+    const step = found[i] === null ? 'none' : String(getColorStep(found[i], starts));
+    document.querySelectorAll('#' + boxId + ' [data-key="' + (place.id || place.name) + '"]').forEach(function (el) {
+      el.dataset.step = step;
+    });
+  });
+  renderGuLegend(known, starts, metric, basis);
+}
+
+// 열려 있는 지도를 모두 칠합니다. (범례는 마지막에 칠한, 지금 보이는 지도 기준)
+function paintMaps() {
+  paintMap('koreaMap', KOREA_DATA.regions);
+  if (openedRegion) paintMap('areaMap', openedRegion.districts);
+}
+
+// 범례 글자 하나: 가격 "6.2억", 기간 "즉시" / "12년" / "50년 초과"
+function formatLegendValue(value, metric) {
+  if (metric === 'price') return formatShortMoney(value);
+  if (value === 0) return '즉시';
+  return value > MAX_YEARS ? MAX_YEARS + '년 초과' : value + '년';
+}
+
+// 색 막대와 칸마다의 실제 구간을 범례로 보여 줍니다.
+function renderGuLegend(known, starts, metric, basis) {
+  const ends = document.getElementById('guLegendEnds');
+  const title = metric === 'price' ? '아파트 매매가격 분포' : '내 집 마련 소요 기간 분포';
+  document.getElementById('guLegendTitle').textContent = known.length > 0
+    ? title + (basis === 'm84' ? ' (전용 84㎡ 안팎)' : ' (모든 면적)')
+    : '계산기에 자산과 월 저축액을 넣으면 소요 기간으로 칠합니다.';
+  document.getElementById('guLegend').replaceChildren(...starts.map(function (start, i) {
+    const inClass = known.filter(function (v) { return v >= start && (i === starts.length - 1 || v < starts[i + 1]); });
+    const low = formatLegendValue(start, metric);
+    const high = formatLegendValue(Math.max(...inClass), metric);
     const item = document.createElement('li');
-    const swatch = document.createElement('span');
-    swatch.className = 'gu-legend__swatch';
-    swatch.dataset.step = String(step);
-    item.appendChild(swatch);
-    item.appendChild(document.createTextNode(formatShortMoney(Math.min.apply(null, inStep)) + '–' + formatShortMoney(Math.max.apply(null, inStep))));
-    legend.appendChild(item);
+    item.innerHTML = '<span class="gu-legend__swatch"></span>' + low + (low === high ? '' : '<wbr>~' + high);
+    item.firstChild.dataset.step = String(getColorStep(start, starts));
+    return item;
+  }));
+  ends.hidden = starts.length < 2;
+  ends.firstChild.textContent = metric === 'price' ? '낮은 매매가격' : '빨리 마련';
+  ends.lastChild.textContent = metric === 'price' ? '높은 매매가격' : '오래 걸림';
+}
+
+// ----- 지도 확대, 축소, 끌어서 옮기기 -----
+
+// 지금 보이는 지도의 SVG와 원래 크기
+function getShownMap() {
+  return { svg: document.getElementById(openedRegion ? 'areaMap' : 'koreaMap').firstChild, view: openedRegion ? KOREA_MAP.regions[openedRegion.id] : KOREA_MAP.korea };
+}
+
+// 화면 1px이 지도 좌표로 얼마인지 돌려줍니다.
+function getUnitsPerPixel(map) {
+  return 1 / (Math.min(map.svg.clientWidth / map.view.w, map.svg.clientHeight / map.view.h) * mapZoom.scale);
+}
+
+// 확대 상태를 지도에 반영합니다. 글자는 화면에서 늘 같은 크기이고, 구역이 좁으면 숨겼다가 확대하면 나타납니다.
+function renderZoom() {
+  const map = getShownMap();
+  const w = map.view.w / mapZoom.scale;
+  const h = map.view.h / mapZoom.scale;
+  mapZoom.x = Math.min(Math.max(mapZoom.x, 0), map.view.w - w);
+  mapZoom.y = Math.min(Math.max(mapZoom.y, 0), map.view.h - h);
+  map.svg.setAttribute('viewBox', [mapZoom.x, mapZoom.y, w, h].join(' '));
+  const unit = getUnitsPerPixel(map);
+  const size = window.innerWidth < 640 ? 12.5 : 14;    // 화면에서의 글자 크기(px)
+  map.svg.style.setProperty('--label-size', (size * unit).toFixed(2) + 'px');
+  map.svg.querySelectorAll('.area-map__label').forEach(function (label) {
+    label.classList.toggle('is-tight', Number(label.dataset.room) < label.textContent.length * size * 0.47 * unit);
+  });
+  document.getElementById('mapCanvas').classList.toggle('is-zoomed', mapZoom.scale > 1);
+  document.getElementById('zoomIn').disabled = mapZoom.scale >= 5;
+  document.getElementById('zoomOut').disabled = mapZoom.scale <= 1;
+}
+
+// 지도 가운데를 기준으로 배율을 바꿉니다. (1~5배)
+function setZoom(scale) {
+  const view = getShownMap().view;
+  const next = Math.min(5, Math.max(1, scale));
+  mapZoom.x += view.w / 2 * (1 / mapZoom.scale - 1 / next);
+  mapZoom.y += view.h / 2 * (1 / mapZoom.scale - 1 / next);
+  mapZoom.scale = next;
+  renderZoom();
+}
+
+// 확대한 상태에서 화면 밖의 시군구를 고르면 그곳이 가운데 오게 옮깁니다.
+function showAreaInView(name) {
+  const view = getShownMap().view;
+  const area = view.areas.find(function (a) { return a.name === name; });
+  const w = view.w / mapZoom.scale;
+  const h = view.h / mapZoom.scale;
+  const inside = area.x > mapZoom.x && area.x < mapZoom.x + w && area.y > mapZoom.y && area.y < mapZoom.y + h;
+  if (inside) return;
+  mapZoom.x = area.x - w / 2;
+  mapZoom.y = area.y - h / 2;
+  renderZoom();
+}
+
+// 확대한 지도를 끌기 시작하면 위치를 기억합니다.
+function handleDragStart(event) {
+  mapDrag = mapZoom.scale > 1 ? { x: event.clientX, y: event.clientY, moved: false, active: true } : null;
+}
+
+// 끄는 만큼 지도를 옮깁니다. 5px보다 적게 움직이면 누르기로 봅니다.
+function handleDragMove(event) {
+  if (!mapDrag || !mapDrag.active) return;
+  const dx = event.clientX - mapDrag.x;
+  const dy = event.clientY - mapDrag.y;
+  if (!mapDrag.moved && Math.hypot(dx, dy) < 5) return;
+  if (!mapDrag.moved) document.getElementById('mapCanvas').setPointerCapture(event.pointerId);
+  const unit = getUnitsPerPixel(getShownMap());
+  mapZoom.x -= dx * unit;
+  mapZoom.y -= dy * unit;
+  mapDrag = { x: event.clientX, y: event.clientY, moved: true, active: true };
+  renderZoom();
+}
+
+// 끌기를 끝냅니다.
+function handleDragEnd() {
+  if (mapDrag) mapDrag.active = false;
+}
+
+// 끌고 난 뒤의 클릭은 지역 선택으로 이어지지 않게 막습니다.
+function blockClickAfterDrag(event) {
+  if (mapDrag && mapDrag.moved) event.stopPropagation();
+  mapDrag = null;
+}
+
+// ----- 6-2. 전국 ↔ 시군구 전환 -----
+
+// 두 지도를 겹쳐 놓고, 시도 모양이 있던 자리에서 시군구 지도가 커지도록(또는 작아지도록) 움직입니다.
+function animateMapSwitch(regionId, opening) {
+  const korea = document.getElementById('koreaMap');
+  const area = document.getElementById('areaMap');
+  const finish = function () {
+    korea.hidden = opening;
+    area.hidden = !opening;
+  };
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();   // 분기: 움직임 줄이기
+
+  korea.hidden = false;
+  area.hidden = false;
+  const small = korea.querySelector('[data-region="' + regionId + '"]').getBoundingClientRect();
+  const big = area.firstChild.getBoundingClientRect();
+  const base = korea.getBoundingClientRect();
+  const scale = Math.max(small.width / big.width, small.height / big.height);
+  const dx = small.left + small.width / 2 - (big.left + big.width / 2);
+  const dy = small.top + small.height / 2 - (big.top + big.height / 2);
+  const zoom = Math.min(3, 1 / scale);
+  const timing = { duration: 520, easing: 'cubic-bezier(.22, 1, .36, 1)', direction: opening ? 'normal' : 'reverse', fill: 'both' };
+
+  korea.style.transformOrigin = (small.left + small.width / 2 - base.left) + 'px ' + (small.top + small.height / 2 - base.top) + 'px';
+  const out = korea.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, offset: 0.6 }, { opacity: 0, transform: 'scale(' + zoom + ')' }], timing);
+  const into = area.animate([{ opacity: 0, transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + scale + ')' }, { opacity: 1, offset: 0.5 }, { opacity: 1, transform: 'none' }], timing);
+  into.onfinish = function () {
+    if ((openedRegion !== null) === opening) finish();  // 분기: 그사이 다시 전환했으면 새 전환이 마무리함
+    out.cancel();
+    into.cancel();
+  };
+}
+
+// 시도를 열어 시군구 지도로 바꿉니다. guName을 주면 그 시군구까지 고릅니다.
+function openRegion(id, guName) {
+  const wasOpen = openedRegion;
+  openedRegion = findRegion(id);
+  selectedGu = '';
+  document.getElementById('guSearch').value = '';
+  buildMap('areaMap', KOREA_MAP.regions[id], openedRegion.full + ' 시군구를');
+  document.getElementById('mapBack').hidden = false;
+  renderExplorer();
+  if (!wasOpen) animateMapSwitch(id, true);
+  mapZoom = { scale: 1, x: 0, y: 0 };
+  renderZoom();
+  const only = openedRegion.districts.length === 1 ? openedRegion.districts[0].name : '';   // 세종처럼 나뉘지 않는 곳은 바로 선택
+  if (guName || only) selectGu(guName || only);
+  else document.getElementById('guDetail').hidden = true;
+  document.getElementById('mapBack').focus({ preventScroll: true });   // 누른 구역이나 목록 버튼이 사라지므로 포커스를 옮겨 줌
+}
+
+// 전국 지도로 돌아갑니다.
+function closeRegion() {
+  if (!openedRegion) return;
+  const id = openedRegion.id;
+  openedRegion = null;
+  clearGuSelection();
+  document.getElementById('guSearch').value = '';
+  document.getElementById('mapBack').hidden = true;
+  document.getElementById('koreaMap').hidden = false;
+  mapZoom = { scale: 1, x: 0, y: 0 };
+  renderZoom();
+  renderExplorer();
+  animateMapSwitch(id, false);
+  document.querySelector('#guList [data-region="' + id + '"]').focus({ preventScroll: true });   // 방금 보던 시도 버튼으로
+}
+
+// ----- 6-3. 지역 목록과 검색 -----
+
+// 지금 목록에 보여 줄 지역: 검색어가 있으면 전국에서 찾고, 없으면 시도 목록 또는 연 시도의 시군구 목록
+function getListItems() {
+  const query = document.getElementById('guSearch').value.trim().replace(/\s+/g, '');
+  if (query === '') {
+    if (!openedRegion) return KOREA_DATA.regions.map(function (r) { return { region: r, place: r, label: r.name }; });
+    return openedRegion.districts.map(function (d) { return { region: openedRegion, place: d, gu: d.name, label: d.name }; });
+  }
+  const found = [];
+  KOREA_DATA.regions.forEach(function (region) {
+    if (region.name.includes(query) || region.full.includes(query)) found.push({ region: region, place: region, label: region.full });
+    region.districts.forEach(function (d) {
+      if (d.name.replace(/\s/g, '').includes(query)) found.push({ region: region, place: d, gu: d.name, label: region.name + ' ' + d.name });
+    });
+  });
+  return found;
+}
+
+// 고른 열(이름, 소요 기간, 가격)로 목록을 정렬합니다. 거래 없는 곳은 늘 맨 뒤
+function sortItems(items, values) {
+  const basis = getPriceBasis();
+  const turn = placeSort.down ? -1 : 1;
+  const keyed = items.map(function (item) {
+    return { item: item, price: getGuPrice(item.place, basis), key: placeSort.key === 'name' ? 0 : getMapValue(item.place, placeSort.key, basis, values) };
+  });
+  keyed.sort(function (a, b) {
+    if ((a.price === 0) !== (b.price === 0)) return a.price === 0 ? 1 : -1;
+    const byKey = a.key - b.key || (placeSort.key === 'years' ? a.price - b.price : 0);   // 기간이 같으면 가격으로
+    return (byKey || a.item.label.localeCompare(b.item.label, 'ko')) * turn;
+  });
+  return keyed.map(function (k) { return k.item; });
+}
+
+// 열 제목에 정렬 방향을 표시합니다. 계산 조건이 없으면 소요 기간으로는 정렬할 수 없습니다.
+function renderSortButtons(values) {
+  if (!values && placeSort.key === 'years') placeSort = { key: 'price', down: true };
+  document.querySelectorAll('#guSort button').forEach(function (button) {
+    const on = button.dataset.sort === placeSort.key;
+    button.setAttribute('aria-pressed', String(on));
+    button.dataset.arrow = on ? (placeSort.down ? '↓' : '↑') : '';
+    button.disabled = button.dataset.sort === 'years' && !values;
+  });
+}
+
+// 열 제목을 누르면 그 기준으로, 같은 제목을 다시 누르면 반대 순서로 정렬합니다.
+function handleSortClick(event) {
+  const button = event.target.closest('[data-sort]');
+  if (!button) return;
+  const key = button.dataset.sort;
+  placeSort = { key: key, down: key === placeSort.key ? !placeSort.down : key === 'price' };
+  renderPlaceList();
+}
+
+// 목록 버튼 하나: 이름과 소요 기간(왼쪽), 중간 거래가(오른쪽)
+function createPlaceButton(item, basis, values) {
+  const li = document.createElement('li');
+  const button = document.createElement('button');
+  const price = getGuPrice(item.place, basis);
+  button.type = 'button';
+  button.className = 'gu-btn';
+  button.dataset.region = item.region.id;
+  if (item.gu) {
+    button.dataset.gu = item.gu;
+    button.setAttribute('aria-pressed', String(item.gu === selectedGu && item.region === openedRegion));
+  }
+  button.innerHTML = '<span class="gu-btn__name"></span><span class="gu-btn__price"></span><span class="gu-btn__years"></span>';
+  button.children[0].textContent = item.label;
+  button.children[1].textContent = price > 0 ? formatMoney(price) : '거래 없음';
+  if (values && price > 0) {
+    const result = estimateGuResult(price, values);
+    button.children[2].textContent = getWaitLabel(result);
+    button.children[2].dataset.status = result.status;
+  }
+  li.appendChild(button);
+  return li;
+}
+
+// 목록을 다시 그립니다. 키보드로 고르던 버튼이 있으면 포커스를 유지합니다.
+function renderPlaceList() {
+  const list = document.getElementById('guList');
+  const focused = list.contains(document.activeElement) ? document.activeElement.dataset : null;
+  const basis = getPriceBasis();
+  const values = readCalcValues();
+  renderSortButtons(values);
+  const items = sortItems(getListItems(), values);
+  const searching = document.getElementById('guSearch').value.trim() !== '';
+  list.replaceChildren.apply(list, items.map(function (item) { return createPlaceButton(item, basis, values); }));
+  list.scrollTop = 0;
+  document.getElementById('guCount').textContent = items.length === 0 ? '일치하는 지역이 없습니다' : (searching ? '검색 결과 ' : '') + items.length + '개 지역';
+  document.getElementById('guSearchClear').hidden = !searching;
+  document.getElementById('guHint').hidden = values !== null;
+  if (focused) {
+    const again = [...list.querySelectorAll('.gu-btn')].find(function (b) { return b.dataset.region === focused.region && b.dataset.gu === focused.gu; });
+    if (again) again.focus();
   }
 }
 
-// 정렬 선택(가나다순 / 빨리 달성하는 순 / 가격 낮은 순)대로 구 목록 순서를 바꿉니다.
-function sortGuList() {
-  const mode = document.getElementById('guSort').value;
-  const basis = getPriceBasis();
-  const values = readCalcValues();
-  const key = function (d) {
-    if (mode === 'name') return 0;
-    const price = getGuPrice(d, basis);
-    if (mode === 'price' || !values) return price;     // 분기: 계산 조건이 없으면 가격순으로 대신
-    const r = estimateGuResult(price, values);
-    return r.status === 'impossible' ? 1000 + price / 1e6 : r.years;
-  };
-  const list = document.getElementById('guList');
-  const sorted = SEOUL_GU_DATA.districts.slice().sort(function (a, b) {
-    return key(a) - key(b) || a.name.localeCompare(b.name, 'ko');
-  });
-  const current = [...list.querySelectorAll('.gu-btn')].map(function (b) { return b.dataset.gu; }).join();
-  if (sorted.map(function (d) { return d.name; }).join() === current) return;   // 분기: 순서가 같으면 옮기지 않음(포커스 유지)
-  sorted.forEach(function (d) {
-    list.appendChild(document.querySelector('.gu-btn[data-gu="' + d.name + '"]').parentElement);
-  });
+// 지도 제목, 색, 목록을 모두 지금 상태로 맞춥니다.
+function renderExplorer() {
+  document.getElementById('mapTitle').textContent = openedRegion ? openedRegion.full : '전국';
+  paintMaps();
+  renderPlaceList();
 }
 
-// 계산 조건이 바뀐 뒤 구별 예상 기간과 상세를 새로 고칩니다.
+// 계산 조건이 바뀐 뒤 지역별 예상 기간과 상세를 새로 고칩니다.
 function refreshGuEstimates() {
-  if (typeof SEOUL_GU_DATA === 'undefined') return;
-  renderGuMap();
+  if (typeof KOREA_DATA === 'undefined' || typeof KOREA_MAP === 'undefined') return;
+  paintMaps();
+  renderPlaceList();
   if (selectedGu) renderGuDetail(selectedGu);
 }
 
-// 선택 표시(버튼 aria-pressed, 지도 테두리)를 한 구에만 남깁니다. name이 ''이면 모두 해제
+// ----- 6-4. 시군구 선택과 상세 -----
+
+// 선택 표시를 지도와 목록에서 한 곳에만 남깁니다. name이 ''이면 모두 해제
 function markSelectedGu(name) {
-  document.querySelectorAll('.gu-btn').forEach(function (button) {
-    button.setAttribute('aria-pressed', String(button.dataset.gu === name));
+  document.querySelectorAll('.gu-btn[data-gu]').forEach(function (button) {
+    button.setAttribute('aria-pressed', String(name !== '' && button.dataset.gu === name && button.dataset.region === openedRegion.id));
   });
-  document.querySelectorAll('.gu-map__area, .gu-map__label').forEach(function (el) {
-    const gu = el.dataset.gu || el.dataset.guLabel;
-    el.classList.toggle('is-selected', gu === name);
-    // 분기: 고른 구역을 그룹의 맨 뒤로 옮겨 굵은 테두리가 이웃 구역에 가려지지 않게 함
-    if (gu === name && el.classList.contains('gu-map__area')) el.parentNode.appendChild(el);
-  });
+  outlineArea('areaMap', 'picked', name);
 }
 
-let selectedGu = '';                                   // 지금 고른 구 이름 ('' = 없음)
-
-// 고른 기준에서 이 구가 서울 25개 구 중 몇 번째로 비싼지 돌려줍니다. (1 = 가장 비쌈)
+// 이 시도 안에서 몇 번째로 비싼지 돌려줍니다. (1 = 가장 비쌈)
 function getGuRank(name, basis) {
-  const sorted = SEOUL_GU_DATA.districts.slice().sort(function (a, b) {
-    return getGuPrice(b, basis) - getGuPrice(a, basis);
-  });
+  const sorted = openedRegion.districts.slice().sort(function (a, b) { return getGuPrice(b, basis) - getGuPrice(a, basis); });
   return sorted.findIndex(function (d) { return d.name === name; }) + 1;
 }
 
 // 상세의 "현재 조건 예상 기간" 글자: "약 14년 (2040년)" 또는 입력 안내
 function getGuEstimateText(price) {
   const values = readCalcValues();
-  if (!values) return '계산기에 자산과 월 저축액을 먼저 입력하세요';
+  if (!values) return '자산과 월 저축액을 먼저 입력하세요';
   const result = estimateGuResult(price, values);
-  return getYearsLabel(result) + getGoalYearText(result);
+  return getWaitLabel(result) + (result.status === 'already' ? '' : getGoalYearText(result));
 }
 
-// 고른 구의 상세 정보(중간값 두 가지, 거래 건수, 순위, 현재 조건 예상 기간)를 보여 줍니다.
+// 고른 시군구의 상세 정보(중간값 두 가지, 거래 건수, 순위, 현재 조건 예상 기간)를 보여 줍니다.
 function renderGuDetail(name) {
   const district = findDistrict(name);
   const basis = getPriceBasis();
-  document.getElementById('guDetailName').textContent = name;
+  const price = getGuPrice(district, basis);
+  const note = document.getElementById('guDetailNote');
+  document.getElementById('guDetailName').textContent = openedRegion.districts.length > 1 ? openedRegion.name + ' ' + name : openedRegion.full;
   document.getElementById('guDetailM84').textContent = district.m84Median > 0 ? formatMoney(district.m84Median) : '거래 없음';
   document.getElementById('guDetailM84Count').textContent = district.m84Count > 0 ? '거래 ' + district.m84Count.toLocaleString('ko-KR') + '건' : '';
-  document.getElementById('guDetailAll').textContent = formatMoney(district.allMedian);
+  document.getElementById('guDetailAll').textContent = district.allMedian > 0 ? formatMoney(district.allMedian) : '거래 없음';
   document.getElementById('guDetailAllCount').textContent = district.allCount > 0 ? '거래 ' + district.allCount.toLocaleString('ko-KR') + '건' : '';
-  document.getElementById('guDetailYears').textContent = getGuEstimateText(getGuPrice(district, basis));
-  document.getElementById('guDetailRank').textContent = getGuRank(name, basis) + '위 (' + (basis === 'm84' ? '84㎡ 기준' : '모든 면적 기준') + ')';
-  document.getElementById('guApply').textContent = formatMoney(getGuPrice(district, basis)) + '을 목표 가격으로 적용';
-  document.getElementById('guDetailEmpty').hidden = true;
-  document.getElementById('guDetailBody').hidden = false;
+  document.getElementById('guDetailRankLabel').textContent = openedRegion.name + ' ' + openedRegion.districts.length + '곳 중';
+  document.getElementById('guDetailRankLabel').parentElement.hidden = openedRegion.districts.length === 1 || price === 0;
+  document.getElementById('guDetailRank').textContent = getGuRank(name, basis) + '위';
+  document.getElementById('guDetailYears').textContent = price > 0 ? getGuEstimateText(price) : '-';
+  note.hidden = district.allCount >= 30;               // 분기: 거래가 적으면 중간값이 흔들린다고 알림
+  note.textContent = price === 0 ? '최근 1년 동안 아파트 거래가 없어 목표 가격으로 쓸 수 없습니다.'
+    : '거래가 ' + district.allCount + '건뿐이라 중간값이 실제 시세와 다를 수 있습니다.';
+  document.getElementById('guApply').hidden = price === 0;
+  document.getElementById('guApply').textContent = formatMoney(price) + '을 목표 가격으로 적용';
+  document.getElementById('guDetail').hidden = false;
 }
 
-// 구를 고릅니다: 목록·지도 선택 표시를 맞추고 상세를 보여 줍니다. (계산기에는 아직 넣지 않음)
+// 시군구를 고릅니다: 목록·지도 선택 표시를 맞추고 상세를 보여 줍니다. (계산기에는 아직 넣지 않음)
 function selectGu(name) {
   selectedGu = name;
   markSelectedGu(name);
+  showAreaInView(name);
   renderGuDetail(name);
+  document.getElementById('guStatus').textContent = '';
+  const list = document.getElementById('guList');
+  const button = list.querySelector('[aria-pressed="true"]');
+  if (button) list.scrollTop = button.parentElement.offsetTop - list.offsetTop - 52;   // 목록 안에서 고른 곳이 보이게
+  document.getElementById('guDetail').scrollIntoView({ block: 'nearest' });
+}
+
+// 시군구 선택과 상세를 처음 상태로 되돌립니다.
+function clearGuSelection() {
+  selectedGu = '';
+  markSelectedGu('');
+  document.getElementById('guDetail').hidden = true;
   document.getElementById('guStatus').textContent = '';
 }
 
-// "목표 가격으로 적용": 고른 구의 중간 거래가를 목표 주택 가격에 넣고 계산합니다.
+// "목표 가격으로 적용": 고른 시군구의 중간 거래가를 목표 주택 가격에 넣고 계산합니다.
 function applySelectedGu() {
   if (!selectedGu) return;
-  const district = findDistrict(selectedGu);
-  const basis = getPriceBasis();
-  const price = getGuPrice(district, basis);
+  const price = getGuPrice(findDistrict(selectedGu), getPriceBasis());
   const status = document.getElementById('guStatus');
 
   setFieldValue('targetPrice', price);
   const result = runCalculation({ moveFocus: false });
   if (result) {                                        // 분기: 계산 성공
-    status.textContent = selectedGu + ' ' + formatMoney(price) + '을 목표 가격으로 계산했습니다. 결과: ' + getYearsLabel(result) + '. ';
+    status.textContent = selectedGu + ' ' + formatMoney(price) + '을 목표 가격으로 계산했습니다. 결과: ' + getWaitLabel(result) + '. ';
     status.insertAdjacentHTML('beforeend', '<a class="link" href="#resultCard">계산 결과 보기</a>');
   } else {                                             // 분기: 다른 칸에 오류가 있어 계산 못 함
-    status.textContent = '목표 가격에 ' + formatMoney(price) + '을 넣었습니다. 위 계산기의 빈 칸이나 오류를 고친 뒤 계산하기를 누르세요. ';
-    status.insertAdjacentHTML('beforeend', '<a class="link" href="#currentAsset">계산기로 가기</a>');
+    status.textContent = '목표 가격에 ' + formatMoney(price) + '을 넣었습니다. 계산기의 빈 칸이나 오류를 고친 뒤 계산하기를 누르세요. ';
+    status.insertAdjacentHTML('beforeend', '<a class="link" href="#calc">계산기로 가기</a>');
   }
 }
 
-// 구 버튼이나 지도 영역을 눌렀을 때 (이벤트 위임: 목록과 지도에 하나씩만 연결)
-function handleGuClick(event) {
-  const target = event.target.closest('[data-gu]');
-  if (target) selectGu(target.dataset.gu);
+// ----- 6-5. 누르기, 마우스 올리기, 검색 -----
+
+// 지도와 목록 어디를 눌러도 여기로 옵니다. 시군구면 선택하고, 시도면 엽니다.
+function handlePlaceClick(event) {
+  const target = event.target.closest('[data-gu], [data-region]');
+  if (!target) return;
+  const regionId = target.dataset.region || openedRegion.id;
+  if (target.dataset.gu && openedRegion && openedRegion.id === regionId) selectGu(target.dataset.gu);
+  else openRegion(regionId, target.dataset.gu);
 }
 
-// 마우스를 올리거나 키보드로 포커스한 구를 목록과 지도에 함께 표시합니다. name이 ''이면 해제
-function setHoverGu(name) {
-  document.querySelectorAll('.gu-btn, .gu-map__area').forEach(function (el) {
-    el.classList.toggle('is-hover', el.dataset.gu === name);
-  });
-}
-
-// 목록·지도 위 마우스와 포커스 이동을 받아 setHoverGu를 부릅니다.
-function handleGuHover(event) {
-  const target = event.target.closest('[data-gu]');
+// 마우스를 올리거나 키보드로 포커스한 지역을 지도에 표시합니다.
+function handlePlaceHover(event) {
   const leaving = event.type === 'pointerout' || event.type === 'focusout';
-  setHoverGu(target && !leaving ? target.dataset.gu : '');
+  const target = leaving ? null : event.target.closest('[data-gu], [data-region]');
+  const gu = target && target.dataset.gu;
+  const regionId = target && (target.dataset.region || openedRegion.id);
+  outlineArea('koreaMap', 'hover', regionId);
+  outlineArea('areaMap', 'hover', openedRegion && openedRegion.id === regionId ? gu : '');
+  if (leaving) document.getElementById('mapTip').hidden = true;
 }
 
-// 검색어에 맞는 구만 목록에 남기고, 지도에서는 나머지를 흐리게 합니다.
-function handleGuSearch() {
-  const query = document.getElementById('guSearch').value.trim().replace(/구$/, '');
-  let count = 0;
-  SEOUL_GU_DATA.districts.forEach(function (district) {
-    const match = query === '' || district.name.includes(query);
-    const button = document.querySelector('.gu-btn[data-gu="' + district.name + '"]');
-    const area = document.querySelector('.gu-map__area[data-gu="' + district.name + '"]');
-    button.parentElement.hidden = !match;
-    if (area) area.classList.toggle('is-dimmed', !match);
-    if (match) count += 1;
-  });
-  document.getElementById('guCount').textContent = count === 0 ? '일치하는 구가 없습니다' : count + '개 구';
+// 지도 위에서 마우스를 따라다니는 이름표: "경기 5.7억, 약 3년 소요"
+function handleAreaMove(event) {
+  const tip = document.getElementById('mapTip');
+  const area = event.target.closest('.area-map__area');
+  tip.hidden = !area || event.pointerType === 'touch' || (mapDrag !== null && mapDrag.moved);
+  if (tip.hidden) return;
+  const box = document.getElementById('mapCanvas').getBoundingClientRect();
+  const place = area.dataset.region ? findRegion(area.dataset.region) : findDistrict(area.dataset.gu);
+  const price = getGuPrice(place, getPriceBasis());
+  const values = readCalcValues();
+  tip.textContent = place.name + ' ' + formatShortMoney(price) + (values && price > 0 ? ', ' + getWaitLabel(estimateGuResult(price, values)) : '');
+  tip.style.left = Math.min(Math.max(event.clientX - box.left, 60), box.width - 60) + 'px';
+  tip.style.top = (event.clientY - box.top) + 'px';
 }
 
-// 검색칸에서 Enter를 누르면 보이는 첫 번째 구를 고릅니다.
+// 검색칸에서 Enter를 누르면 첫 번째 지역으로 바로 갑니다.
 function handleGuSearchKey(event) {
-  if (event.key !== 'Enter') return;
-  const first = document.querySelector('.gu-list li:not([hidden]) .gu-btn');
-  if (!first) return;                                  // 분기: 일치하는 구 없음
+  const first = document.querySelector('#guList .gu-btn');
+  if (event.key !== 'Enter' || !first || event.target.value.trim() === '') return;
   event.preventDefault();
-  selectGu(first.dataset.gu);
-  first.focus();
+  first.click();
 }
 
-// 가격 기준(84㎡ / 모든 면적)을 바꾸면 목록 가격·지도 색·상세를 다시 그립니다.
+// 검색어를 지우고 원래 목록으로 돌아갑니다.
+function clearGuSearch() {
+  const input = document.getElementById('guSearch');
+  input.value = '';
+  renderPlaceList();
+  input.focus();
+}
+
+// 주택 유형이나 지도 기준을 바꾸면 지도와 목록, 상세를 다시 그립니다.
 function handleBasisChange() {
-  renderGuMap();
+  renderExplorer();
   if (selectedGu) renderGuDetail(selectedGu);
-}
-
-// 구 선택과 상세, 검색을 처음 상태로 되돌립니다. (초기화 버튼)
-function clearGuSelection() {
-  selectedGu = '';
-  markSelectedGu('');
-  document.getElementById('guDetailBody').hidden = true;
-  document.getElementById('guDetailEmpty').hidden = false;
-  document.getElementById('guStatus').textContent = '';
 }
 
 // 지도 기능을 준비합니다. 데이터 파일이 없으면 안내만 남깁니다.
 function initGuMap() {
-  if (typeof SEOUL_GU_DATA === 'undefined') {          // 분기: data/seoul-gu-prices.js 를 못 불러옴
-    document.getElementById('guDetailEmpty').textContent = '구별 실거래가 자료를 불러오지 못했습니다. 위 계산기는 그대로 쓸 수 있습니다.';
+  if (typeof KOREA_DATA === 'undefined' || typeof KOREA_MAP === 'undefined') {   // 분기: data 파일을 못 불러옴
+    document.getElementById('guCount').textContent = '지역별 실거래가 자료를 불러오지 못했습니다. 계산기는 그대로 쓸 수 있습니다.';
     return;
   }
-  buildGuList();
-  renderGuMap();
-  ['guList', 'guMap'].forEach(function (id) {
+  buildMap('koreaMap', KOREA_MAP.korea, '전국 시도를');
+  renderExplorer();
+  renderZoom();
+  const canvas = document.getElementById('mapCanvas');
+  canvas.addEventListener('click', blockClickAfterDrag, true);
+  canvas.addEventListener('pointerdown', handleDragStart);
+  canvas.addEventListener('pointermove', handleDragMove);
+  canvas.addEventListener('pointerup', handleDragEnd);
+  canvas.addEventListener('pointercancel', handleDragEnd);
+  document.getElementById('zoomIn').addEventListener('click', function () { setZoom(mapZoom.scale * 1.5); });
+  document.getElementById('zoomOut').addEventListener('click', function () { setZoom(mapZoom.scale / 1.5); });
+  window.addEventListener('resize', renderZoom);
+  ['guList', 'mapCanvas'].forEach(function (id) {
     const el = document.getElementById(id);
-    el.addEventListener('click', handleGuClick);
-    ['pointerover', 'pointerout', 'focusin', 'focusout'].forEach(function (type) { el.addEventListener(type, handleGuHover); });
+    el.addEventListener('click', handlePlaceClick);
+    ['pointerover', 'pointerout', 'focusin', 'focusout'].forEach(function (type) { el.addEventListener(type, handlePlaceHover); });
   });
-  document.getElementById('guSearch').addEventListener('input', handleGuSearch);
+  canvas.addEventListener('pointermove', handleAreaMove);
+  document.getElementById('mapBack').addEventListener('click', closeRegion);
+  document.getElementById('guSearch').addEventListener('input', renderPlaceList);
   document.getElementById('guSearch').addEventListener('keydown', handleGuSearchKey);
   document.getElementById('guApply').addEventListener('click', applySelectedGu);
-  document.getElementById('guSort').addEventListener('change', sortGuList);
-  document.querySelectorAll('input[name="priceBasis"]').forEach(function (radio) {
+  document.getElementById('guSearchClear').addEventListener('click', clearGuSearch);
+  document.getElementById('guSort').addEventListener('click', handleSortClick);
+  document.querySelectorAll('input[name="priceBasis"], input[name="mapMetric"]').forEach(function (radio) {
     radio.addEventListener('change', handleBasisChange);
   });
 }
@@ -1108,85 +1465,108 @@ function formatSignedPercent(value) {
   return (value > 0 ? '+' : '−') + Math.abs(value).toFixed(1) + '%';
 }
 
-// 막대 길이 기준: 가장 작은 값(0 이하)과 가장 큰 값으로 0의 위치와 폭을 정합니다.
+// 가로축 범위: 모든 값이 들어가는 5% 단위 눈금 (예: -5, 0, 5, 10, 15)
 function getHistoryScale(items) {
   const values = items.map(function (t) { return t.annual; });
-  const min = Math.min(0, Math.min.apply(null, values));
-  const max = Math.max(0, Math.max.apply(null, values));
-  return { min: min, span: max - min || 1 };
+  const min = Math.floor(Math.min.apply(null, values.concat(0)) / 5) * 5;
+  const max = Math.ceil(Math.max.apply(null, values) / 5) * 5;
+  const ticks = [];
+  for (let v = min; v <= max; v += 5) ticks.push(v);
+  return { ticks: ticks, left: function (v) { return ((v - min) / (max - min)) * 100; } };
 }
 
-// 연평균 상승률 막대 하나를 만듭니다. 0 기준선 왼쪽은 하락, 오른쪽은 상승
-function createHistoryBar(item, scale, overall) {
-  const track = document.createElement('div');
+// 막대 뒤의 세로 눈금선. 0%만 점선으로 진하게
+function createHistoryGrid(scale) {
+  return scale.ticks.map(function (v) {
+    const line = document.createElement('span');
+    line.className = 'history-bar__grid' + (v === 0 ? ' is-zero' : '');
+    line.style.left = scale.left(v) + '%';
+    return line;
+  });
+}
+
+// 연평균 상승률 막대: 0% 선에서 오른쪽은 상승, 왼쪽은 하락. 숫자는 막대 끝에 붙임
+function createHistoryBar(item, scale) {
+  const box = document.createElement('div');
   const bar = document.createElement('span');
-  const avg = document.createElement('span');
-  const zero = (-scale.min / scale.span) * 100;
-  const size = (Math.abs(item.annual) / scale.span) * 100;
-  track.className = 'history-bar';
-  track.setAttribute('aria-hidden', 'true');
-  bar.className = 'history-bar__fill' + (item.annual < 0 ? ' is-down' : '') + (item.ongoing ? ' is-ongoing' : '');
-  bar.style.left = (item.annual < 0 ? zero - size : zero) + '%';
-  bar.style.width = size + '%';
-  avg.className = 'history-bar__avg';
-  avg.style.left = (zero + (overall.annual / scale.span) * 100) + '%';
-  track.append(bar, avg);
-  return track;
+  const value = document.createElement('span');
+  const isDown = item.annual < 0;
+  const edge = scale.left(item.annual);
+  const zero = scale.left(0);
+  box.className = 'history-bar';
+  bar.className = 'history-bar__fill' + (isDown ? ' is-down' : '');
+  bar.style.left = Math.min(edge, zero) + '%';
+  bar.style.width = Math.abs(edge - zero) + '%';
+  value.className = 'history-bar__value' + (isDown ? ' is-down' : '');
+  value.style[isDown ? 'right' : 'left'] = (isDown ? 100 - edge : edge) + '%';
+  value.textContent = formatSignedPercent(item.annual);
+  box.append.apply(box, createHistoryGrid(scale).concat(bar, value));
+  return box;
 }
 
-// 표 한 행: 임기·기간 / 막대 + 연평균 / 누적 / 적용 버튼
-function createHistoryRow(item, scale, overall) {
+// 표 한 행: 이름·기간 / 막대 / 누적 / 적용 버튼
+function createHistoryRow(item, scale) {
   const tr = document.createElement('tr');
   const th = document.createElement('th');
   th.scope = 'row';
   th.innerHTML = '<span class="history-table__name"></span><span class="history-table__period"></span>';
-  th.firstChild.textContent = item.name === '전체' ? '전체 기간' : item.name;
-  th.lastChild.textContent = item.period + ' · ' + item.months + '개월' + (item.ongoing ? ' 기준' : '');
+  th.firstChild.textContent = item.name;
+  th.lastChild.textContent = item.period;
   const rate = document.createElement('td');
-  rate.className = 'history-table__rate';
-  rate.append(createHistoryBar(item, scale, overall), document.createTextNode('연 ' + formatSignedPercent(item.annual)));
+  rate.className = 'history-table__chart';
+  rate.appendChild(createHistoryBar(item, scale));
   const total = document.createElement('td');
+  total.className = 'history-table__total';
   total.textContent = formatSignedPercent(item.cumulative);
   const action = document.createElement('td');
-  action.appendChild(createHistoryButton(item));
+  action.appendChild(createHistoryButton(item, item.name + ' 임기'));
   tr.append(th, rate, total, action);
-  if (item.name === '전체') tr.className = 'is-overall';
   return tr;
 }
 
-// "연 4.8%로 계산" 버튼. 음수는 계산기 검증(0 이상)에 맞지 않아 비활성화하고 이유를 적습니다.
-function createHistoryButton(item) {
+// "계산에 적용" 버튼을 만듭니다.
+function createHistoryButton(item, label) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'btn btn--secondary history-apply';
   button.dataset.rate = String(item.annual);
-  button.dataset.label = item.name === '전체' ? '전체 기간' : item.name + ' 임기';
-  button.textContent = item.annual < 0 ? '하락 구간이라 적용 불가' : '연 ' + item.annual.toFixed(1) + '%로 계산';
-  button.disabled = item.annual < 0;
+  button.dataset.label = label;
+  button.textContent = '계산에 적용';
+  button.setAttribute('aria-label', label + ' 연평균 ' + formatSignedPercent(item.annual) + ' 계산에 적용');
   return button;
 }
 
-// 임기별 표 전체를 그립니다.
+// 임기별 그래프 전체와 아래쪽 전체 기간 줄을 그립니다.
 function renderHistory() {
-  const items = SEOUL_TERM_DATA.terms.concat([SEOUL_TERM_DATA.overall]);
-  const scale = getHistoryScale(items);
+  const overall = SEOUL_TERM_DATA.overall;
+  const scale = getHistoryScale(SEOUL_TERM_DATA.terms);
   const body = document.getElementById('historyBody');
-  body.replaceChildren.apply(body, items.map(function (item) {
-    return createHistoryRow(item, scale, SEOUL_TERM_DATA.overall);
+  const axis = document.getElementById('historyAxis');
+  body.replaceChildren.apply(body, SEOUL_TERM_DATA.terms.map(function (item) {
+    return createHistoryRow(item, scale);
   }));
-  document.getElementById('historyAvgNote').textContent = '세로 점선: 전체 기간 연평균 ' + formatSignedPercent(SEOUL_TERM_DATA.overall.annual);
+  axis.replaceChildren.apply(axis, scale.ticks.map(function (v) {
+    const tick = document.createElement('span');
+    tick.style.left = scale.left(v) + '%';
+    tick.textContent = (v < 0 ? '−' : '') + Math.abs(v) + '%';
+    return tick;
+  }));
+  document.getElementById('historyTotalRate').textContent = formatSignedPercent(overall.annual);
+  document.getElementById('historyTotalPeriod').textContent = overall.period + ', 누적 ' + formatSignedPercent(overall.cumulative);
+  document.getElementById('historyTotal').appendChild(createHistoryButton(overall, '전체 기간'));
+  document.getElementById('historyTotal').hidden = false;
 }
 
-// "연 N%로 계산": 그 값을 연 주택 가격 상승률 칸에 넣고 계산합니다.
+// "계산에 적용": 그 값을 연 주택 가격 상승률 칸에 넣고 계산합니다.
 function applyHistoryRate(rate, label) {
   const status = document.getElementById('historyStatus');
   setFieldValue('riseRate', rate.toFixed(1));
   const result = runCalculation({ moveFocus: false });
   if (result) {                                        // 분기: 계산 성공
-    status.textContent = label + ' 연평균 ' + rate.toFixed(1) + '%를 상승률로 계산했습니다. 결과: ' + getYearsLabel(result) + getGoalYearText(result) + '. ';
+    status.textContent = label + ' 연평균 ' + formatSignedPercent(rate) + '를 상승률로 계산했습니다. 결과: ' + getYearsLabel(result) + getGoalYearText(result) + '. ';
     status.insertAdjacentHTML('beforeend', '<a class="link" href="#resultCard">계산 결과 보기</a>');
   } else {                                             // 분기: 다른 칸이 비어 있거나 잘못됨
-    status.textContent = '상승률 칸에 ' + rate.toFixed(1) + '%를 넣었습니다. 위 계산기의 빈 칸이나 오류를 고친 뒤 계산하기를 누르세요. ';
+    status.textContent = '상승률 칸에 ' + formatSignedPercent(rate) + '를 넣었습니다. 위 계산기의 빈 칸이나 오류를 고친 뒤 계산하기를 누르세요. ';
     status.insertAdjacentHTML('beforeend', '<a class="link" href="#currentAsset">계산기로 가기</a>');
   }
 }
@@ -1194,7 +1574,7 @@ function applyHistoryRate(rate, label) {
 // 표 안 버튼 클릭 처리 (이벤트 위임)
 function handleHistoryClick(event) {
   const button = event.target.closest('.history-apply');
-  if (button && !button.disabled) applyHistoryRate(Number(button.dataset.rate), button.dataset.label);
+  if (button) applyHistoryRate(Number(button.dataset.rate), button.dataset.label);
 }
 
 // 임기별 섹션을 준비합니다. 데이터 파일이 없으면 안내만 남깁니다.
@@ -1204,30 +1584,51 @@ function initHistory() {
     return;
   }
   renderHistory();
-  document.getElementById('historyBody').addEventListener('click', handleHistoryClick);
+  document.getElementById('historyBox').addEventListener('click', handleHistoryClick);
 }
 
-// 이미지 파일이 없거나 불러오지 못하면 숨기고, 자리에는 색상 배경만 남깁니다.
-function markImageMissing(img) {
-  img.hidden = true;
-  img.parentElement.classList.add('is-missing');
+// ===== 8. 첫 화면의 계산 예시 =====
+
+// 예시 조건 (만원, %). 화면의 예시 숫자와 그래프는 모두 이 조건을 calculateYears()로 계산한 값입니다.
+const EXAMPLE_VALUES = { currentAsset: 18000, monthlySaving: 500, targetPrice: 60000, loanAmount: 0, riseRate: 3, returnRate: 3 };
+
+// 예시 카드의 작은 그래프: 두 선이 만나는 곳에 점을 찍습니다.
+function drawExampleChart(series) {
+  const last = series[series.length - 1];
+  const low = series[0].budget * 0.6;                  // 작은 그래프라 아래쪽 빈 곳을 줄임
+  const f = {
+    x: function (year) { return 6 + (year / last.year) * 412; },
+    y: function (value) { return 14 + (1 - (value - low) / (last.budget - low)) * 140; }
+  };
+  const svg = createSvgEl('svg', { class: 'chart__svg', viewBox: '0 0 432 186', role: 'img', 'aria-label': '구매 가능 금액이 ' + last.year + '년 뒤 주택 가격과 만나는 예시 그래프' });
+  drawShortfallArea(svg, f, series);
+  drawChartLine(svg, f, series, 'price', 'chart__line--price');
+  drawChartLine(svg, f, series, 'budget', 'chart__line--budget');
+  svg.appendChild(createSvgEl('circle', { class: 'chart__goal-dot', cx: f.x(last.year), cy: f.y(last.budget), r: 9 }));
+  svg.appendChild(createSvgEl('text', { class: 'chart__tick', x: 4, y: 180 }, String(BASE_YEAR)));
+  svg.appendChild(createSvgEl('text', { class: 'chart__tick', x: 428, y: 180, 'text-anchor': 'end' }, String(BASE_YEAR + last.year)));
+  document.getElementById('exampleChart').replaceChildren(svg);
 }
 
-// 모든 이미지 슬롯에 실패 처리를 연결합니다.
-function watchImages() {
-  document.querySelectorAll('img[data-slot]').forEach(function (img) {
-    if (img.complete && img.naturalWidth === 0 && img.getAttribute('loading') !== 'lazy') {
-      markImageMissing(img);                           // 분기: 스크립트 실행 전에 이미 실패
-    }
-    img.addEventListener('error', function () { markImageMissing(img); });
-  });
+// 첫 화면 예시 카드를 채웁니다.
+function renderHeroExample() {
+  const v = EXAMPLE_VALUES;
+  const result = calculateYears(v);
+  const rate = Math.round((v.currentAsset / v.targetPrice) * 100) + '%';
+  document.getElementById('exampleYears').textContent = String(result.years);
+  document.getElementById('exampleWhen').textContent = (BASE_YEAR + result.years) + '년 내 집 마련 예상';
+  document.getElementById('exampleRate').textContent = rate;
+  document.getElementById('exampleFill').style.width = rate;
+  document.getElementById('exampleNote').textContent = '자산 ' + formatMoney(v.currentAsset) + ', 월 저축 ' + formatMoney(v.monthlySaving)
+    + ', 목표 ' + formatMoney(v.targetPrice) + ' 기준';
+  drawExampleChart(buildChartSeries(result, v));
 }
 
 // 페이지가 준비되면 이벤트를 연결하고 마지막 입력을 복원합니다.
 function init() {
   document.getElementById('calcForm').addEventListener('submit', handleSubmit);
   document.getElementById('calcForm').addEventListener('input', handleFieldInput);
-  document.getElementById('recalcButton').addEventListener('click', handleRecalc);
+  document.getElementById('yearTableMore').addEventListener('click', toggleYearTable);
   SIM_CONTROLS.forEach(function (control) {
     const slider = document.getElementById(control.id);
     slider.addEventListener('input', handleSliderInput);
@@ -1235,7 +1636,7 @@ function init() {
   });
   document.getElementById('simReset').addEventListener('click', handleSimReset);
   document.getElementById('resetButton').addEventListener('click', resetForm);
-  watchImages();
+  renderHeroExample();
   initGuMap();
   initHistory();
   const chartCanvas = document.getElementById('chartCanvas');
