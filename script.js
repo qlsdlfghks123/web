@@ -339,7 +339,7 @@ function renderReverse(values, result) {
   const amount = document.getElementById('reverseAmount');
   const diff = document.getElementById('reverseDiff');
   const apply = document.getElementById('reverseApply');
-  document.getElementById('reverseWhen').textContent = years + '년 안에 사려면 (' + (BASE_YEAR + years) + '년)';
+  document.getElementById('reverseWhen').textContent = years + '년 안에 사려면 · ' + (BASE_YEAR + years) + '년';
   amount.replaceChildren('월');
   if (needed === null) {                               // 분기: 계산 범위를 넘음
     amount.append(' 계산 범위 초과');
@@ -350,7 +350,7 @@ function renderReverse(values, result) {
     strong.textContent = formatMoney(needed);
     amount.appendChild(strong);
     const gap = needed - values.monthlySaving;
-    diff.textContent = gap > 0 ? '지금보다 월 ' + formatMoney(gap) + ' 더 저축해야 합니다'
+    diff.textContent = gap > 0 ? '지금보다 월 ' + formatMoney(gap) + ' 더 모아야 합니다'
       : gap < 0 ? '지금 저축액으로 충분합니다. 월 ' + formatMoney(-gap) + ' 여유가 있습니다'
       : '지금 저축액이 딱 맞습니다';
     apply.disabled = gap === 0;
@@ -864,9 +864,20 @@ function syncPresetChips() {
     });
     chip.setAttribute('aria-pressed', String(same));
   });
-  if (!document.querySelector('.preset__chip[aria-pressed="true"]')) {
-    document.getElementById('presetStatus').textContent = '';   // 분기: 칸을 고쳐 프리셋과 달라지면 안내도 지움
+  const pressed = document.querySelector('.preset__chip[aria-pressed="true"]');
+  const detail = document.getElementById('presetDetail');
+  if (pressed) {                                       // 분기: 지금 칸이 어떤 프리셋과 같음 → 그 조건을 한 줄로 보여 줌
+    detail.textContent = getPresetSummary(PRESETS[pressed.dataset.preset].values);
+  } else {                                             // 분기: 칸을 고쳐 프리셋과 달라짐 → 기본 안내로
+    detail.textContent = '예시 조건을 고르면 여섯 칸을 채우고 바로 계산합니다.';
+    document.getElementById('presetStatus').textContent = '';
   }
+}
+
+// 프리셋 조건 요약: "자산 1억 5,000만원 · 월 250만원 · 목표 7억원 · 대출 3억원"
+function getPresetSummary(v) {
+  return '자산 ' + formatMoney(v.currentAsset) + ' · 월 ' + formatMoney(v.monthlySaving)
+    + ' · 목표 ' + formatMoney(v.targetPrice) + ' · 대출 ' + formatMoney(v.loanAmount);
 }
 
 // 프리셋 값을 칸에 넣고 계산합니다.

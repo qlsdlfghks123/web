@@ -16,7 +16,7 @@
 
 <!-- 화면 스타일은 style.css 한 파일에 모두 있습니다 -->
 <link rel="preload" href="fonts/Pretendard-Regular.subset.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=20261209">
+<link rel="stylesheet" href="style.css?v=2026120902">
 </head>
 <body>
 
@@ -74,13 +74,14 @@
           <h3 class="card__title">조건 입력</h3>
           <!-- 시작 프리셋: 누르면 script.js 의 applyPreset()이 여섯 칸을 채우고 바로 계산 -->
           <div class="preset" role="group" aria-labelledby="presetLabel">
-            <p class="preset__head"><span class="preset__title" id="presetLabel">빠르게 시작하기</span><span class="preset__sub">예시 조건으로 칸을 채웁니다</span></p>
+            <p class="eyebrow" id="presetLabel">빠르게 시작하기</p>
             <div class="preset__chips">
-              <button class="preset__chip" type="button" data-preset="starter" aria-pressed="false"><span class="preset__name">사회초년생</span><span class="preset__detail">자산 3천 · 월 150만</span></button>
-              <button class="preset__chip" type="button" data-preset="newlywed" aria-pressed="false"><span class="preset__name">신혼부부</span><span class="preset__detail">자산 1.5억 · 월 250만</span></button>
-              <button class="preset__chip" type="button" data-preset="dual" aria-pressed="false"><span class="preset__name">맞벌이 10년차</span><span class="preset__detail">자산 3억 · 월 400만</span></button>
+              <button class="pill preset__chip" type="button" data-preset="starter" aria-pressed="false">사회초년생</button>
+              <button class="pill preset__chip" type="button" data-preset="newlywed" aria-pressed="false">신혼부부</button>
+              <button class="pill preset__chip" type="button" data-preset="dual" aria-pressed="false">맞벌이 10년차</button>
             </div>
-            <p class="preset__status" id="presetStatus" role="status"></p>
+            <p class="preset__detail" id="presetDetail">예시 조건을 고르면 여섯 칸을 채우고 바로 계산합니다.</p>
+            <p class="sr-only" id="presetStatus" role="status"></p>
           </div>
           <form class="calc-form" id="calcForm" novalidate>
             <div class="field field--money">
@@ -156,14 +157,14 @@
             <!-- 거꾸로 계산: 목표 기간을 고르면 script.js 의 findNeededSaving()이 필요한 월 저축액을 찾음 -->
             <div class="reverse" id="reverse" hidden>
               <div>
-                <h4 class="reverse__title" id="reverseTitle">더 빨리 사고 싶다면</h4>
-                <p class="reverse__sub">목표 기간을 고르면 필요한 월 저축액을 거꾸로 계산합니다.</p>
+                <p class="eyebrow">거꾸로 계산하기</p>
+                <h4 class="reverse__title" id="reverseTitle">몇 년 안에 사고 싶나요?</h4>
               </div>
-              <div class="seg seg--pale" role="radiogroup" aria-labelledby="reverseTitle" id="reverseYears">
-                <label><input type="radio" name="reverseYears" value="5"><span>5년</span></label>
-                <label><input type="radio" name="reverseYears" value="10" checked><span>10년</span></label>
-                <label><input type="radio" name="reverseYears" value="15"><span>15년</span></label>
-                <label><input type="radio" name="reverseYears" value="20"><span>20년</span></label>
+              <div class="pill-group" role="radiogroup" aria-labelledby="reverseTitle" id="reverseYears">
+                <label class="pill-radio"><input type="radio" name="reverseYears" value="5"><span class="pill">5년</span></label>
+                <label class="pill-radio"><input type="radio" name="reverseYears" value="10" checked><span class="pill">10년</span></label>
+                <label class="pill-radio"><input type="radio" name="reverseYears" value="15"><span class="pill">15년</span></label>
+                <label class="pill-radio"><input type="radio" name="reverseYears" value="20"><span class="pill">20년</span></label>
               </div>
               <div class="reverse__answer">
                 <div>
@@ -171,7 +172,7 @@
                   <p class="reverse__amount" id="reverseAmount"></p>
                   <p class="reverse__diff" id="reverseDiff"></p>
                 </div>
-                <button class="btn btn--secondary reverse__apply" type="button" id="reverseApply">이 저축액으로 계산</button>
+                <button class="btn btn--primary reverse__apply" type="button" id="reverseApply">이 금액으로 계산 <span aria-hidden="true">›</span></button>
               </div>
             </div>
 
@@ -377,30 +378,31 @@
   <!-- 4-2. 습관 체크리스트: 고른 지출을 월 저축액에 더해 다시 계산. 금액(만원)은 각 칸의 value -->
   <section class="section section--pale" id="habits" aria-labelledby="habits-h">
     <div class="wrap">
-      <div class="section-head section-head--split">
-        <h2 id="habits-h">작은 습관을 바꾸면<br>몇 년이 줄어들까요?</h2>
-        <p class="t-lead">줄일 수 있는 지출을 고르면 그 금액을 월 저축액에 더해 다시 계산합니다. 금액은 흔한 경우를 가정한 값입니다.</p>
+      <div class="section-head section-head--center">
+        <p class="eyebrow">습관 체크</p>
+        <h2 id="habits-h">작은 습관이 몇 년을 줄일까요?</h2>
+        <p class="t-lead">줄일 수 있는 지출을 고르면 그만큼 월 저축액에 더해 다시 계산합니다.<br>금액은 흔한 경우를 가정한 값입니다.</p>
       </div>
 
       <div class="habits">
-        <div class="card habit-card" role="group" aria-labelledby="habitListTitle">
+        <div class="habit-card" role="group" aria-labelledby="habitListTitle">
           <div class="habit-card__head">
-            <h3 class="card__title" id="habitListTitle">줄일 수 있는 지출</h3>
+            <h3 class="habit-card__title" id="habitListTitle">줄일 수 있는 지출</h3>
             <p class="habit-card__sum" id="habitSum">하나 이상 골라 보세요</p>
           </div>
           <ul class="habit-list" id="habitList">
-            <li><label class="habit"><input type="checkbox" value="8"><span class="habit__box" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">배달 음식 주 2회 줄이기</span><span class="habit__detail">한 번에 1만원 × 월 8회</span></span><span class="habit__amount">월 8만원</span></label></li>
-            <li><label class="habit"><input type="checkbox" value="10"><span class="habit__box" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">커피 하루 한 잔 줄이기</span><span class="habit__detail">4,500원 × 평일 22일</span></span><span class="habit__amount">월 10만원</span></label></li>
-            <li><label class="habit"><input type="checkbox" value="3"><span class="habit__box" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">안 쓰는 구독 서비스 정리</span><span class="habit__detail">영상, 음악 구독 2개</span></span><span class="habit__amount">월 3만원</span></label></li>
-            <li><label class="habit"><input type="checkbox" value="4"><span class="habit__box" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">알뜰폰 요금제로 바꾸기</span><span class="habit__detail">통신비 7만원 → 3만원</span></span><span class="habit__amount">월 4만원</span></label></li>
-            <li><label class="habit"><input type="checkbox" value="6"><span class="habit__box" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">택시 대신 대중교통</span><span class="habit__detail">택시 주 1.5회 줄이기</span></span><span class="habit__amount">월 6만원</span></label></li>
-            <li><label class="habit"><input type="checkbox" value="8"><span class="habit__box" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">외식 월 2회 줄이기</span><span class="habit__detail">2인 한 끼 4만원</span></span><span class="habit__amount">월 8만원</span></label></li>
+            <li><label class="habit"><input type="checkbox" value="8"><span class="habit__check" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">배달 음식 주 2회 줄이기</span><span class="habit__detail">한 번에 1만원 × 월 8회</span></span><span class="habit__amount">+ 8만원</span></label></li>
+            <li><label class="habit"><input type="checkbox" value="10"><span class="habit__check" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">커피 하루 한 잔 줄이기</span><span class="habit__detail">4,500원 × 평일 22일</span></span><span class="habit__amount">+ 10만원</span></label></li>
+            <li><label class="habit"><input type="checkbox" value="3"><span class="habit__check" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">안 쓰는 구독 서비스 정리</span><span class="habit__detail">영상, 음악 구독 2개</span></span><span class="habit__amount">+ 3만원</span></label></li>
+            <li><label class="habit"><input type="checkbox" value="4"><span class="habit__check" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">알뜰폰 요금제로 바꾸기</span><span class="habit__detail">통신비 7만원 → 3만원</span></span><span class="habit__amount">+ 4만원</span></label></li>
+            <li><label class="habit"><input type="checkbox" value="6"><span class="habit__check" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">택시 대신 대중교통</span><span class="habit__detail">택시 주 1.5회 줄이기</span></span><span class="habit__amount">+ 6만원</span></label></li>
+            <li><label class="habit"><input type="checkbox" value="8"><span class="habit__check" aria-hidden="true"></span><span class="habit__text"><span class="habit__title">외식 월 2회 줄이기</span><span class="habit__detail">2인 한 끼 4만원</span></span><span class="habit__amount">+ 8만원</span></label></li>
           </ul>
         </div>
 
         <div class="habit-result" id="habitResult">
           <div>
-            <p class="habit-result__label">습관을 바꾸면 아끼는 돈</p>
+            <p class="habit-result__label">아끼는 돈</p>
             <p class="habit-result__saving" id="habitSaving">월 0원</p>
           </div>
           <p class="habit-result__empty" id="habitEmpty"><a class="link" href="#calc">계산기</a>에서 먼저 계산하면 줄어드는 기간을 보여 드립니다.</p>
@@ -413,7 +415,7 @@
             <div><dt>월 저축액</dt><dd><span id="habitMonthlyBase"></span> <span aria-hidden="true">→</span><span class="sr-only">에서</span> <strong id="habitMonthlyNew"></strong></dd></div>
             <div><dt>달성 연도</dt><dd><span id="habitGoalBase"></span> <span aria-hidden="true">→</span><span class="sr-only">에서</span> <strong id="habitGoalNew"></strong></dd></div>
           </dl>
-          <button class="btn btn--light" type="button" id="habitApply" hidden disabled>이 저축액으로 계산하기</button>
+          <button class="btn habit-result__apply" type="button" id="habitApply" hidden disabled>이 저축액으로 계산하기 <span aria-hidden="true">›</span></button>
           <p class="habit-result__note" id="habitNote"></p>
           <p class="habit-result__status" id="habitStatus" role="status"></p>
           <p class="sr-only" id="habitLive" role="status"></p>
@@ -523,6 +525,6 @@
 <script src="data/korea-prices.js" defer></script>
 <script src="data/korea-map.js" defer></script>
 <script src="data/seoul-term-prices.js" defer></script>
-<script src="script.js?v=20261209" defer></script>
+<script src="script.js?v=2026120902" defer></script>
 </body>
 </html>
