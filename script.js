@@ -351,7 +351,7 @@ function renderReverse(values, result) {
     amount.appendChild(strong);
     const gap = needed - values.monthlySaving;
     diff.textContent = gap > 0 ? '지금보다 월 ' + formatMoney(gap) + ' 더 모아야 합니다'
-      : gap < 0 ? '지금 저축액으로 충분합니다. 월 ' + formatMoney(-gap) + ' 여유가 있습니다'
+      : gap < 0 ? '지금보다 월 ' + formatMoney(-gap) + ' 덜 모아도 됩니다'
       : '지금 저축액이 딱 맞습니다';
     apply.disabled = gap === 0;
     apply.dataset.monthly = String(needed);

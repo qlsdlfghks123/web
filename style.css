@@ -230,9 +230,13 @@ input::placeholder { color: #66755e; }
 .result-facts__rows dd { text-align: right; font-weight: 500; }
 .result-facts__note { margin-left: 6px; font-size: 14px; color: var(--muted); }
 /* 거꾸로 계산: 상자 없이 가는 선 아래에 이어 붙임 */
-.reverse { display: grid; gap: 18px; padding-top: 24px; border-top: 1px solid var(--line); }
+.reverse { container: reverse / inline-size; display: grid; gap: 18px; padding-top: 24px; border-top: 1px solid var(--line); }
 .reverse__title { margin: 4px 0 0; font-size: 22px; font-weight: 500; line-height: 1.35; letter-spacing: -0.02em; }
-.reverse__answer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.reverse__answer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px; }   /* 글 칸과 버튼 칸을 고정: 문장 길이가 달라도 버튼이 줄을 바꾸지 않음 */
+@container reverse (max-width: 479px) {                            /* 상자가 좁으면(태블릿·모바일) 버튼은 늘 글 아래 */
+  .reverse__answer { grid-template-columns: minmax(0, 1fr); }
+  .reverse__apply { justify-self: start; }
+}
 .reverse__when { font-size: 15px; color: var(--muted); }
 .reverse__amount { font-size: 22px; font-weight: 500; line-height: 1.2; color: var(--green); }
 .reverse__amount strong { margin-left: 6px; font-size: 44px; letter-spacing: -0.02em; }
