@@ -72,6 +72,16 @@
       <div class="calc-cards">
         <div class="card card--form">
           <h3 class="card__title">조건 입력</h3>
+          <!-- 시작 프리셋: 누르면 script.js 의 applyPreset()이 여섯 칸을 채우고 바로 계산 -->
+          <div class="preset" role="group" aria-labelledby="presetLabel">
+            <p class="preset__head"><span class="preset__title" id="presetLabel">빠르게 시작하기</span><span class="preset__sub">예시 조건으로 칸을 채웁니다</span></p>
+            <div class="preset__chips">
+              <button class="preset__chip" type="button" data-preset="starter" aria-pressed="false"><span class="preset__name">사회초년생</span><span class="preset__detail">자산 3천 · 월 150만</span></button>
+              <button class="preset__chip" type="button" data-preset="newlywed" aria-pressed="false"><span class="preset__name">신혼부부</span><span class="preset__detail">자산 1.5억 · 월 250만</span></button>
+              <button class="preset__chip" type="button" data-preset="dual" aria-pressed="false"><span class="preset__name">맞벌이 10년차</span><span class="preset__detail">자산 3억 · 월 400만</span></button>
+            </div>
+            <p class="preset__status" id="presetStatus" role="status"></p>
+          </div>
           <form class="calc-form" id="calcForm" novalidate>
             <div class="field field--money">
               <label for="currentAsset">현재 보유 자산<span class="sr-only"> (만원 단위)</span></label>

@@ -162,6 +162,26 @@ input::placeholder { color: #66755e; }
 .card--form { display: flex; flex-direction: column; }
 .calc-form { flex: 1; margin-top: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; align-content: space-between; }
 .calc-form > :is(.btn-row, .form__status) { grid-column: 1 / -1; }
+
+/* 시작 프리셋: 예시 조건 버튼. 고른 것만 진녹색 */
+.preset { display: grid; gap: 12px; margin-top: 28px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.preset__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.preset__title { font-size: 17px; font-weight: 500; }
+.preset__sub { font-size: 15px; color: var(--muted); }
+.preset__chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.preset__chip {
+  display: grid; align-content: center; gap: 2px; min-height: 56px; padding: 10px 16px; text-align: left;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--white); cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, transform .1s ease;
+}
+.preset__chip:hover { border-color: var(--forest); }
+.preset__chip:active { transform: scale(.98); }
+.preset__chip[aria-pressed="true"] { background: var(--forest); border-color: var(--forest); color: var(--white); }
+.preset__name { font-size: 17px; font-weight: 500; line-height: 1.4; }
+.preset__detail { font-size: 14px; line-height: 1.4; color: var(--muted); }
+.preset__chip[aria-pressed="true"] .preset__detail { color: var(--mint-soft); }
+.preset__status { font-size: 15px; color: var(--green); }
+.preset__status:empty { display: none; }
 .field { display: grid; gap: 8px; align-content: start; }
 .field label { font-size: 17px; font-weight: 500; }
 .field__tag { font-size: 14px; font-weight: 400; color: var(--muted); white-space: nowrap; }
@@ -497,6 +517,9 @@ input::placeholder { color: #66755e; }
   .card { padding: 24px 20px; }
   .card__title { font-size: 23px; }
   .calc-form { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .preset__chips { grid-template-columns: minmax(0, 1fr); gap: 8px; }    /* 좁은 화면: 한 줄에 하나, 이름 왼쪽 조건 오른쪽 */
+  .preset__chip { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 12px; min-height: 52px; }
+  .preset__detail { text-align: right; }
 
   .stage { padding: 16px 12px; }
   .stage__canvas { --map-h: 480px; min-height: 0; margin: 0 -12px; }

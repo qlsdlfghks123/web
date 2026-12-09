@@ -160,6 +160,7 @@ function handleFieldInput(event) {
     clearFieldError(input);                             // 분기: 오류였던 칸이 올바른 값이 됨
   }
   if (lastCalcRaw) markResultFresh(isSameAsLastCalc()); // 분기: 이미 결과가 있으면 최신 여부 표시
+  syncPresetChips();
 }
 
 // ===== 2. 계산 =====
@@ -771,6 +772,45 @@ function clearLastInput() {
   }
 }
 
+// ===== 4-2. 시작 프리셋 =====
+// 버튼 하나로 여섯 칸을 예시 조건으로 채우고 바로 계산합니다. (금액은 만원, 비율은 %)
+
+const PRESETS = {
+  starter: { label: '사회초년생', values: { currentAsset: 3000, monthlySaving: 150, targetPrice: 40000, loanAmount: 20000, riseRate: 3, returnRate: 3 } },
+  newlywed: { label: '신혼부부', values: { currentAsset: 15000, monthlySaving: 250, targetPrice: 70000, loanAmount: 30000, riseRate: 3, returnRate: 3 } },
+  dual: { label: '맞벌이 10년차', values: { currentAsset: 30000, monthlySaving: 400, targetPrice: 100000, loanAmount: 40000, riseRate: 3, returnRate: 3 } }
+};
+
+// 지금 칸 값과 똑같은 프리셋 버튼만 눌린 상태로 표시합니다. 칸을 고치면 자동으로 풀립니다.
+function syncPresetChips() {
+  document.querySelectorAll('.preset__chip').forEach(function (chip) {
+    const preset = PRESETS[chip.dataset.preset];
+    const same = FIELDS.every(function (field) {
+      const value = parseNumber(document.getElementById(field.id).value);
+      return (value === null ? 0 : value) === preset.values[field.id];
+    });
+    chip.setAttribute('aria-pressed', String(same));
+  });
+}
+
+// 프리셋 값을 칸에 넣고 계산합니다.
+function applyPreset(key) {
+  const preset = PRESETS[key];
+  FIELDS.forEach(function (field) {
+    setFieldValue(field.id, preset.values[field.id]);
+    clearFieldError(document.getElementById(field.id));
+  });
+  const result = runCalculation({ moveFocus: false });
+  document.getElementById('presetStatus').textContent = preset.label + ' 예시로 계산했습니다. 결과: '
+    + getYearsLabel(result) + getGoalYearText(result) + '. 내 상황에 맞게 숫자를 고쳐 보세요.';
+}
+
+// 프리셋 버튼 클릭 처리 (이벤트 위임)
+function handlePresetClick(event) {
+  const chip = event.target.closest('.preset__chip');
+  if (chip) applyPreset(chip.dataset.preset);
+}
+
 // ===== 5. 실행 흐름 =====
 
 // 검증 → 계산 → 결과·표·그래프 표시 → 저장 순서로 실행합니다. 계산 결과(오류면 null)를 돌려줍니다.
@@ -795,6 +835,7 @@ function runCalculation(options) {
   renderProjectionChart(result, check.values);
   renderSimCompare(result);
   refreshGuEstimates();
+  syncPresetChips();
   saveLastInput(check.raw);
   status.textContent = '';
   return result;
@@ -821,6 +862,8 @@ function resetForm() {
   clearLastInput();
   clearGuSelection();
   refreshGuEstimates();
+  syncPresetChips();
+  document.getElementById('presetStatus').textContent = '';
   document.getElementById('formStatus').textContent = '입력과 결과를 초기화했습니다.';
   document.getElementById(FIELDS[0].id).focus();
 }
@@ -1636,6 +1679,7 @@ function init() {
   });
   document.getElementById('simReset').addEventListener('click', handleSimReset);
   document.getElementById('resetButton').addEventListener('click', resetForm);
+  document.querySelector('.preset__chips').addEventListener('click', handlePresetClick);
   renderHeroExample();
   initGuMap();
   initHistory();
