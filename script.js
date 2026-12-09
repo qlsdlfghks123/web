@@ -887,6 +887,80 @@ function handlePresetClick(event) {
   if (chip) applyPreset(chip.dataset.preset);
 }
 
+// ===== 4-3. 습관 체크리스트 =====
+// 고른 지출(만원)을 마지막으로 계산한 월 저축액에 더해 다시 계산하고, 기존 결과와 비교합니다.
+
+// 고른 항목 수와 합계(만원)를 돌려줍니다.
+function getHabitExtra() {
+  const checked = document.querySelectorAll('#habitList input:checked');
+  let extra = 0;
+  checked.forEach(function (input) { extra += Number(input.value); });
+  return { count: checked.length, extra: extra };
+}
+
+// 달성 연도 글자: "2041년", 50년 안에 못 하면 "2076년 이후"
+function getGoalYearLabel(result) {
+  return result.status === 'impossible' ? (BASE_YEAR + MAX_YEARS) + '년 이후' : (BASE_YEAR + result.years) + '년';
+}
+
+// 습관 결과 카드를 그립니다. announce가 true면 바뀐 결과를 스크린리더에 한 번 읽어 줍니다.
+function renderHabits(announce) {
+  const pick = getHabitExtra();
+  document.getElementById('habitSum').textContent = pick.count
+    ? pick.count + '개 선택 · 월 ' + formatMoney(pick.extra) : '하나 이상 골라 보세요';
+  document.getElementById('habitSaving').textContent = '월 ' + formatMoney(pick.extra);
+  document.getElementById('habitNote').textContent = pick.extra
+    ? '10년 동안 모으면 원금만 ' + formatMoney(pick.extra * 120) + '입니다.' : '';
+
+  const ready = lastValues !== null;
+  document.getElementById('habitEmpty').hidden = ready;
+  ['habitOutcome', 'habitRows', 'habitApply'].forEach(function (id) {
+    document.getElementById(id).hidden = !ready;
+  });
+  if (!ready) {                                        // 분기: 아직 계산 전 - 아끼는 돈만 보여 줌
+    if (announce) document.getElementById('habitLive').textContent = '월 ' + formatMoney(pick.extra) + ' 절약. 계산기에서 먼저 계산하면 줄어드는 기간이 나옵니다.';
+    return;
+  }
+
+  const base = calculateYears(lastValues);
+  const nextMonthly = lastValues.monthlySaving + pick.extra;
+  const next = calculateYears(Object.assign({}, lastValues, { monthlySaving: nextMonthly }));
+  const diff = getYearsDiffText(base, next);
+  const delta = document.getElementById('habitDelta');
+  delta.textContent = diff.text;
+  delta.dataset.tone = diff.tone;
+  document.getElementById('habitYearsBase').textContent = getYearsLabel(base);
+  document.getElementById('habitYearsNew').textContent = getYearsLabel(next);
+  document.getElementById('habitMonthlyBase').textContent = formatMoney(lastValues.monthlySaving);
+  document.getElementById('habitMonthlyNew').textContent = formatMoney(nextMonthly);
+  document.getElementById('habitGoalBase').textContent = getGoalYearLabel(base);
+  document.getElementById('habitGoalNew').textContent = getGoalYearLabel(next);
+  document.getElementById('habitApply').disabled = pick.extra === 0;
+  if (announce) {
+    document.getElementById('habitLive').textContent = '월 ' + formatMoney(pick.extra) + ' 절약, 내 집 마련까지 ' + diff.text + '. ' + getYearsLabel(next);
+  }
+}
+
+// 체크할 때마다 다시 그리고, 이전 적용 안내는 지웁니다.
+function handleHabitChange() {
+  document.getElementById('habitStatus').textContent = '';
+  renderHabits(true);
+}
+
+// "이 저축액으로 계산하기": 월 저축액 칸에 더한 값을 넣어 계산하고, 반영했으니 체크를 모두 풉니다.
+function applyHabits() {
+  const pick = getHabitExtra();
+  if (!lastValues || pick.extra === 0) return;
+  const monthly = lastValues.monthlySaving + pick.extra;
+  setFieldValue('monthlySaving', monthly);
+  document.querySelectorAll('#habitList input:checked').forEach(function (input) { input.checked = false; });
+  const result = runCalculation({ moveFocus: false });
+  const status = document.getElementById('habitStatus');
+  status.textContent = '월 저축액을 ' + formatMoney(monthly) + '으로 바꿔 계산했습니다. 결과: ' + getYearsLabel(result) + getGoalYearText(result) + '. ';
+  status.insertAdjacentHTML('beforeend', '<a class="link" href="#resultCard">계산 결과 보기</a>');
+  document.getElementById('habitList').querySelector('input').focus();   // 버튼이 비활성으로 바뀌므로 목록 처음으로 포커스
+}
+
 // ===== 5. 실행 흐름 =====
 
 // 검증 → 계산 → 결과·표·그래프 표시 → 저장 순서로 실행합니다. 계산 결과(오류면 null)를 돌려줍니다.
@@ -914,6 +988,7 @@ function runCalculation(options) {
   renderSimCompare(result);
   refreshGuEstimates();
   syncPresetChips();
+  renderHabits(false);
   saveLastInput(check.raw);
   status.textContent = '';
   return result;
@@ -942,6 +1017,8 @@ function resetForm() {
   refreshGuEstimates();
   syncPresetChips();
   document.getElementById('presetStatus').textContent = '';
+  document.getElementById('habitStatus').textContent = '';
+  renderHabits(false);
   document.getElementById('formStatus').textContent = '입력과 결과를 초기화했습니다.';
   document.getElementById(FIELDS[0].id).focus();
 }
@@ -1760,7 +1837,10 @@ function init() {
   document.querySelector('.preset__chips').addEventListener('click', handlePresetClick);
   document.getElementById('reverseYears').addEventListener('change', handleReverseYears);
   document.getElementById('reverseApply').addEventListener('click', applyReverseSaving);
+  document.getElementById('habitList').addEventListener('change', handleHabitChange);
+  document.getElementById('habitApply').addEventListener('click', applyHabits);
   renderHeroExample();
+  renderHabits(false);
   initGuMap();
   initHistory();
   const chartCanvas = document.getElementById('chartCanvas');

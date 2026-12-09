@@ -89,7 +89,8 @@ button, input, a { touch-action: manipulation; }
 .btn--secondary { background: transparent; border-color: var(--forest); color: var(--forest); }
 .btn--secondary:hover:not(:disabled) { background: var(--mint-soft); }
 .btn--light { background: var(--white); color: var(--forest); }
-.btn--light:hover { background: var(--mint); }
+.btn--light:hover:not(:disabled) { background: var(--mint); }
+.btn--light:disabled { opacity: .5; }
 
 .link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .link:hover { text-decoration-thickness: 2px; }
@@ -232,7 +233,7 @@ input::placeholder { color: #66755e; }
 .reverse { display: grid; gap: 16px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 16px; }
 .reverse__title { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.5; }
 .reverse__sub { font-size: 15px; color: var(--muted); }
-.seg--pale { justify-self: start; background: var(--pale); }
+.seg.seg--pale { justify-self: start; background: var(--pale); }    /* 지도 쪽 .seg(흰 바탕)보다 앞에 있어 두 클래스로 우선순위를 높임 */
 .reverse__answer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 16px; }
 .reverse__when { font-size: 15px; color: var(--muted); }
 .reverse__amount { font-size: 22px; font-weight: 500; line-height: 1.2; color: var(--green); }
@@ -433,6 +434,52 @@ input::placeholder { color: #66755e; }
 .year-table .is-goal td:last-child { border-radius: 0 10px 10px 0; }
 .year-table .year-table__empty td { padding: 40px 12px; text-align: center; font-weight: 400; color: var(--muted); }
 
+/* ===== 9-2. 습관 체크리스트: 왼쪽 고르는 목록, 오른쪽 진녹색 결과 카드 ===== */
+.section--pale { background: var(--pale); }
+.habits { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 20px; align-items: start; }
+.habit-card__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; margin-bottom: 14px; }
+.habit-card__sum { font-size: 16px; font-weight: 500; color: var(--green); }
+.habit-list { display: grid; gap: 6px; }
+.habit {
+  position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  padding: 14px 18px; border-radius: 12px; cursor: pointer; transition: background-color .15s ease;
+}
+.habit:hover { background: var(--paper); }
+.habit:has(input:checked) { background: var(--pale); }
+.habit input { position: absolute; left: 18px; top: 50%; width: 24px; height: 24px; margin: -12px 0 0; opacity: 0; cursor: pointer; }   /* 실제 체크 상자는 투명하게 두고 옆 네모로 보여 줌 */
+.habit__box {
+  width: 24px; height: 24px; border: 1.5px solid var(--line-strong); border-radius: 6px;
+  background: var(--white) center / 20px no-repeat; transition: background-color .15s ease, border-color .15s ease;
+}
+.habit input:checked + .habit__box {
+  border-color: var(--forest); background-color: var(--forest);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 12.5 4 4 8-9' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.habit input:focus-visible + .habit__box { outline: 2px solid var(--blue); outline-offset: 3px; }
+.habit__title { display: block; font-size: 17px; font-weight: 500; line-height: 1.45; }
+.habit__detail { display: block; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.habit__amount { font-size: 17px; font-weight: 500; white-space: nowrap; }
+.habit input:checked ~ .habit__amount { color: var(--green); }
+
+.habit-result {
+  position: sticky; top: calc(var(--topbar-h) + 20px);
+  display: grid; gap: 24px; padding: 36px; border-radius: var(--radius-card); background: var(--forest); color: var(--white);
+}
+.habit-result :focus-visible { outline-color: var(--mint); }
+.habit-result__label { font-size: 16px; color: var(--mint-soft); }
+.habit-result__saving { font-size: 28px; font-weight: 500; line-height: 1.3; letter-spacing: -0.02em; }
+.habit-result__empty { font-size: 17px; color: var(--mint-soft); }
+.habit-result__delta { font-size: 64px; font-weight: 500; line-height: 1.15; letter-spacing: -0.04em; color: var(--mint); }
+.habit-result__delta[data-tone="same"] { font-size: 40px; color: var(--white); }
+.habit-result__rows { display: grid; gap: 10px; padding-top: 24px; border-top: 1px solid rgba(209, 248, 219, .3); }
+.habit-result__rows div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 17px; color: var(--mint-soft); }
+.habit-result__rows dt { margin-right: auto; font-size: 16px; }
+.habit-result__rows strong { color: var(--white); }
+.habit-result .btn { width: 100%; }
+.habit-result__note, .habit-result__status { font-size: 15px; color: var(--mint-soft); }
+.habit-result__status { color: var(--white); }
+:is(.habit-result__note, .habit-result__status):empty { display: none; }
+
 /* ===== 10. 대통령 임기별 변화: 0%를 기준으로 좌우로 뻗는 막대 ===== */
 .history-table { width: 100%; border-collapse: collapse; }
 .history-table th, .history-table td { padding: 0 20px; text-align: left; vertical-align: middle; font-weight: 400; }
@@ -484,7 +531,8 @@ input::placeholder { color: #66755e; }
 /* ===== 13. 반응형 ===== */
 @media (max-width: 1099px) {
   :root { --space-section: 88px; }
-  .calc-cards, .explorer, .projection { grid-template-columns: minmax(0, 1fr); }
+  .calc-cards, .explorer, .projection, .habits { grid-template-columns: minmax(0, 1fr); }
+  .habit-result { position: static; }
   .map-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gu-detail { order: -1; }                              /* 한 줄 배치에서는 지도 바로 아래에 상세 */
   .gu-list { flex: none; max-height: 560px; min-height: 0; }
@@ -559,6 +607,10 @@ input::placeholder { color: #66755e; }
   .yearly__more { width: 100%; padding: 0 12px; }
   .history-bar__value { font-size: 17px; }
   .history-total { padding: 20px; }
+  .habit { gap: 12px; padding: 12px; }
+  .habit input { left: 12px; }
+  .habit-result { padding: 24px 20px; }
+  .habit-result__delta { font-size: 48px; }
   .history-total .btn { width: 100%; }
   .footer__grid { grid-template-columns: minmax(0, 1fr); }
 }
