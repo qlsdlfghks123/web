@@ -11,6 +11,7 @@ const STORAGE_KEY = 'homeCalc.lastInput';      // localStorage 저장 키
 const BASE_YEAR = new Date().getFullYear();    // 계산 기준 연도(올해). 1년차 = 내년
 const TABLE_ROWS = 10;                         // 연도별 표에서 처음에 보여 줄 줄 수
 let lastCalcRaw = null;                        // 마지막으로 계산한 입력값(글자 그대로). 바뀌었는지 비교용
+let lastValues = null;                         // 마지막으로 계산한 입력값(숫자). 거꾸로 계산과 습관 체크리스트가 씀
 
 // 입력 칸 정보: id, 오류 문구에 쓸 이름(을/은 조사 포함), 필수 여부
 const FIELDS = [
@@ -301,6 +302,76 @@ function renderProgress(values) {
   document.getElementById('resultProgress').hidden = false;
 }
 
+// ===== 3-1. 거꾸로 계산: 목표 기간 안에 사려면 필요한 월 저축액 =====
+
+// 월 저축액이 monthly(만원)일 때 years년 안에 목표를 이루는지 확인합니다.
+function reachesWithin(values, monthly, years) {
+  const result = calculateYears(Object.assign({}, values, { monthlySaving: monthly }));
+  return result.status !== 'impossible' && result.years <= years;
+}
+
+// years년 안에 목표를 이루는 가장 작은 월 저축액(만원, 정수)을 찾습니다. 저축액이 클수록 빨라지므로 반씩 좁혀 찾습니다.
+function findNeededSaving(values, years) {
+  let high = Math.max(10, Math.ceil(values.monthlySaving));
+  while (!reachesWithin(values, high, years)) {
+    high *= 2;                                          // 분기: 아직 모자라면 위쪽 한계를 두 배로
+    if (high > 10000000) return null;                   // 분기: 비현실적인 금액 (안전장치)
+  }
+  let low = 0;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (reachesWithin(values, mid, years)) high = mid; else low = mid + 1;
+  }
+  return low;
+}
+
+// 고른 목표 기간(년)을 읽습니다.
+function getReverseYears() {
+  return Number(document.querySelector('input[name="reverseYears"]:checked').value);
+}
+
+// 거꾸로 계산 상자를 그립니다. 이미 살 수 있으면 숨깁니다.
+function renderReverse(values, result) {
+  const box = document.getElementById('reverse');
+  if (result.status === 'already') { box.hidden = true; return; }   // 분기: 지금 바로 구매 가능
+  const years = getReverseYears();
+  const needed = findNeededSaving(values, years);
+  const amount = document.getElementById('reverseAmount');
+  const diff = document.getElementById('reverseDiff');
+  const apply = document.getElementById('reverseApply');
+  document.getElementById('reverseWhen').textContent = years + '년 안에 사려면 (' + (BASE_YEAR + years) + '년)';
+  amount.replaceChildren('월');
+  if (needed === null) {                               // 분기: 계산 범위를 넘음
+    amount.append(' 계산 범위 초과');
+    diff.textContent = '목표 가격이나 기간을 조정해 보세요.';
+    apply.disabled = true;
+  } else {
+    const strong = document.createElement('strong');
+    strong.textContent = formatMoney(needed);
+    amount.appendChild(strong);
+    const gap = needed - values.monthlySaving;
+    diff.textContent = gap > 0 ? '지금보다 월 ' + formatMoney(gap) + ' 더 저축해야 합니다'
+      : gap < 0 ? '지금 저축액으로 충분합니다. 월 ' + formatMoney(-gap) + ' 여유가 있습니다'
+      : '지금 저축액이 딱 맞습니다';
+    apply.disabled = gap === 0;
+    apply.dataset.monthly = String(needed);
+  }
+  box.hidden = false;
+}
+
+// 목표 기간을 바꾸면 마지막 계산값으로 다시 그립니다.
+function handleReverseYears() {
+  if (lastValues) renderReverse(lastValues, calculateYears(lastValues));
+}
+
+// "이 저축액으로 계산": 월 저축액 칸을 바꾸고 다시 계산합니다.
+function applyReverseSaving() {
+  const monthly = document.getElementById('reverseApply').dataset.monthly;
+  setFieldValue('monthlySaving', monthly);
+  runCalculation({ moveFocus: false });
+  document.getElementById('reverseApply').focus();   // 버튼이 비활성으로 바뀌어도 포커스는 상자 안에 둠
+}
+
 // 결과가 지금 입력값 기준인지(최신) 이전 입력값 기준인지 알려 줍니다.
 function markResultFresh(isFresh) {
   const card = document.getElementById('resultCard');
@@ -329,9 +400,11 @@ function renderEmptyResult() {
   document.getElementById('resultText').hidden = false;
   document.getElementById('resultFacts').hidden = true;
   document.getElementById('resultProgress').hidden = true;
+  document.getElementById('reverse').hidden = true;
   document.getElementById('resultFreshness').hidden = true;
   card.dataset.stale = 'false';
   lastCalcRaw = null;
+  lastValues = null;
 }
 
 // 표에 안내 문구 한 줄만 넣습니다. (계산 전, 이미 달성)
@@ -791,6 +864,9 @@ function syncPresetChips() {
     });
     chip.setAttribute('aria-pressed', String(same));
   });
+  if (!document.querySelector('.preset__chip[aria-pressed="true"]')) {
+    document.getElementById('presetStatus').textContent = '';   // 분기: 칸을 고쳐 프리셋과 달라지면 안내도 지움
+  }
 }
 
 // 프리셋 값을 칸에 넣고 계산합니다.
@@ -828,6 +904,8 @@ function runCalculation(options) {
   const result = calculateYears(check.values);
   renderResult(result, opts.live);
   renderProgress(check.values);
+  renderReverse(check.values, result);
+  lastValues = check.values;
   lastCalcRaw = check.raw;
   markResultFresh(true);
   if (opts.baseline) setBaseline(result, check.values); // 분기: 사용자가 직접 계산한 조건 = 비교 기준 (그래프보다 먼저)
@@ -1680,6 +1758,8 @@ function init() {
   document.getElementById('simReset').addEventListener('click', handleSimReset);
   document.getElementById('resetButton').addEventListener('click', resetForm);
   document.querySelector('.preset__chips').addEventListener('click', handlePresetClick);
+  document.getElementById('reverseYears').addEventListener('change', handleReverseYears);
+  document.getElementById('reverseApply').addEventListener('click', applyReverseSaving);
   renderHeroExample();
   initGuMap();
   initHistory();

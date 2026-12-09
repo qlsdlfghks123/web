@@ -153,6 +153,28 @@
               </div>
             </div>
 
+            <!-- 거꾸로 계산: 목표 기간을 고르면 script.js 의 findNeededSaving()이 필요한 월 저축액을 찾음 -->
+            <div class="reverse" id="reverse" hidden>
+              <div>
+                <h4 class="reverse__title" id="reverseTitle">더 빨리 사고 싶다면</h4>
+                <p class="reverse__sub">목표 기간을 고르면 필요한 월 저축액을 거꾸로 계산합니다.</p>
+              </div>
+              <div class="seg seg--pale" role="radiogroup" aria-labelledby="reverseTitle" id="reverseYears">
+                <label><input type="radio" name="reverseYears" value="5"><span>5년</span></label>
+                <label><input type="radio" name="reverseYears" value="10" checked><span>10년</span></label>
+                <label><input type="radio" name="reverseYears" value="15"><span>15년</span></label>
+                <label><input type="radio" name="reverseYears" value="20"><span>20년</span></label>
+              </div>
+              <div class="reverse__answer">
+                <div>
+                  <p class="reverse__when" id="reverseWhen"></p>
+                  <p class="reverse__amount" id="reverseAmount"></p>
+                  <p class="reverse__diff" id="reverseDiff"></p>
+                </div>
+                <button class="btn btn--secondary reverse__apply" type="button" id="reverseApply">이 저축액으로 계산</button>
+              </div>
+            </div>
+
             <div class="result-facts" id="resultFacts" hidden>
               <div class="result-facts__head"><p id="resultBasis"></p><a class="link" href="#table">연도별 전망 보기</a></div>
               <dl class="result-facts__main">
