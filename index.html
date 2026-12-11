@@ -16,7 +16,7 @@
 
 <!-- 화면 스타일은 style.css 한 파일에 모두 있습니다 -->
 <link rel="preload" href="fonts/Pretendard-Regular.subset.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=2026120903">
+<link rel="stylesheet" href="style.css?v=2026121101">
 </head>
 <body>
 
@@ -32,6 +32,7 @@
       <a href="#table">연도별 전망</a>
       <a href="#history">임기별 변화</a>
       <a href="#method">계산 방식</a>
+      <a href="#glossary">용어 사전</a>
     </nav>
     <a class="btn btn--primary topbar__cta" href="#calc">계산하기</a>
   </div>
@@ -496,6 +497,35 @@
       <p class="disclaimer"><strong>참고용 계산이며 투자, 금융 조언이 아닙니다.</strong> 세금, 취득 비용, 금리 변화는 반영하지 않습니다. 대출 가능 금액은 사용자가 정한 가정값이며 실제 대출 승인이나 상환 가능성을 보장하지 않습니다.</p>
     </div>
   </section>
+
+  <!-- 7. 부동산 용어 사전: 용어는 data/glossary.js, 분류 버튼과 카드는 script.js가 만듦 (Figma 디자인 기준) -->
+  <section class="section section--white" id="glossary" aria-labelledby="glossary-h">
+    <div class="wrap">
+      <div class="section-head section-head--center">
+        <p class="eyebrow">용어 사전</p>
+        <h2 id="glossary-h">헷갈리는 부동산 용어,<br>한 줄씩 풀어 드릴게요</h2>
+        <p class="t-lead">대출, 청약, 세금, 시세를 볼 때 자주 나오는 말을 모았습니다.<br>찾는 말을 검색하거나 분류를 골라 보세요.</p>
+      </div>
+
+      <div class="glossary-bar">
+        <div class="gu-search glossary-search">
+          <label class="sr-only" for="glossarySearch">용어 검색</label>
+          <svg class="gu-search__icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.8 12.8 17 17"/></svg>
+          <input type="search" id="glossarySearch" autocomplete="off" spellcheck="false" placeholder="용어 검색 (예: LTV, 청약, 취득세)">
+          <button class="gu-search__clear" type="button" id="glossarySearchClear" aria-label="검색어 지우기" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+        </div>
+        <div class="pill-group" id="glossaryCats" role="group" aria-label="분류로 걸러 보기"></div>
+      </div>
+
+      <p class="glossary-status" id="glossaryStatus" role="status"></p>
+      <ul class="term-grid" id="glossaryList"></ul>
+      <div class="glossary-empty" id="glossaryEmpty" hidden>
+        <p>찾는 용어가 없어요. 다른 말로 검색해 보세요.</p>
+        <button class="btn btn--secondary" type="button" id="glossaryReset">전체 용어 보기</button>
+      </div>
+      <p class="glossary-note">쉽게 풀어 쓴 요약입니다. 세율, 대출 한도 같은 실제 기준은 자주 바뀌니 금융기관과 정부 공식 안내에서 꼭 확인하세요.</p>
+    </div>
+  </section>
 </main>
 
 <footer class="footer" aria-label="사이트 정보">
@@ -513,6 +543,7 @@
         <li><a href="#habits">습관 바꾸기</a></li>
         <li><a href="#history">임기별 변화</a></li>
         <li><a href="#method">계산 방식</a></li>
+        <li><a href="#glossary">용어 사전</a></li>
       </ul>
     </nav>
     <div>
@@ -525,6 +556,7 @@
 <script src="data/korea-prices.js" defer></script>
 <script src="data/korea-map.js" defer></script>
 <script src="data/seoul-term-prices.js" defer></script>
-<script src="script.js?v=2026120903" defer></script>
+<script src="data/glossary.js" defer></script>
+<script src="script.js?v=2026121101" defer></script>
 </body>
 </html>

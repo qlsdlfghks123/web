@@ -1833,6 +1833,128 @@ function renderHeroExample() {
   drawExampleChart(buildChartSeries(result, v));
 }
 
+// ===== 9. 부동산 용어 사전 =====
+// 용어 목록은 data/glossary.js(GLOSSARY, GLOSSARY_CATS)에 있습니다. 분류 하나와 검색어를 함께 적용해 카드를 다시 그립니다.
+const GLOSSARY_ALL = '전체';
+const glossaryState = { cat: GLOSSARY_ALL, query: '' };
+
+// 검색 비교용: 대소문자, 띄어쓰기, 가운뎃점 차이를 없앱니다.
+function normalizeGlossaryText(text) {
+  return text.toLowerCase().replace(/[\s·]/g, '');
+}
+
+function matchesGlossary(item) {
+  if (glossaryState.cat !== GLOSSARY_ALL && item.cat !== glossaryState.cat) return false;
+  if (!glossaryState.query) return true;
+  return normalizeGlossaryText(item.term + item.full + item.def).includes(glossaryState.query);
+}
+
+function createGlossaryEl(tag, className, text) {
+  const el = document.createElement(tag);
+  el.className = className;
+  if (text) el.textContent = text;
+  return el;
+}
+
+function createTermCard(item) {
+  const card = createGlossaryEl('li', 'term-card');
+  const head = createGlossaryEl('div', 'term-card__head');
+  const titles = createGlossaryEl('div', 'term-card__titles');
+  titles.append(createGlossaryEl('h3', 'term-card__term', item.term), createGlossaryEl('p', 'term-card__full', item.full));
+  head.append(titles, createGlossaryEl('span', 'term-card__tag', item.cat));
+  card.append(head, createGlossaryEl('p', 'term-card__def', item.def));
+  if (item.rel) {                                       // 사이트 안 관련 섹션이 있으면 바로가기 링크
+    const link = createGlossaryEl('a', 'term-card__rel', item.rel.text + ' ');
+    link.href = item.rel.href;
+    const arrow = createGlossaryEl('span', '', '›');
+    arrow.setAttribute('aria-hidden', 'true');
+    link.append(arrow);
+    card.append(link);
+  }
+  return card;
+}
+
+function renderGlossaryCats() {
+  const group = document.getElementById('glossaryCats');
+  group.replaceChildren();
+  [GLOSSARY_ALL].concat(GLOSSARY_CATS).forEach(function (cat) {
+    const count = cat === GLOSSARY_ALL ? GLOSSARY.length : GLOSSARY.filter(function (g) { return g.cat === cat; }).length;
+    const button = createGlossaryEl('button', 'pill', cat);
+    button.type = 'button';
+    button.dataset.cat = cat;
+    button.setAttribute('aria-pressed', String(cat === glossaryState.cat));
+    const badge = createGlossaryEl('span', 'pill__count', String(count));
+    badge.setAttribute('aria-label', count + '개');
+    button.append(badge);
+    group.append(button);
+  });
+}
+
+function getGlossaryStatus(count) {
+  const scope = glossaryState.cat === GLOSSARY_ALL ? '' : glossaryState.cat + ' ';
+  if (glossaryState.query) {
+    const raw = document.getElementById('glossarySearch').value.trim();
+    return scope + '\'' + raw + '\' 검색 결과 ' + count + '개';
+  }
+  return scope + '용어 ' + count + '개';
+}
+
+function renderGlossary() {
+  const items = GLOSSARY.filter(matchesGlossary);
+  document.getElementById('glossaryList').replaceChildren(...items.map(createTermCard));
+  document.getElementById('glossaryStatus').textContent = getGlossaryStatus(items.length);
+  document.getElementById('glossaryEmpty').hidden = items.length > 0;
+  document.getElementById('glossarySearchClear').hidden = glossaryState.query === '';
+}
+
+function handleGlossaryCat(event) {
+  const button = event.target.closest('button[data-cat]');
+  if (!button) return;
+  glossaryState.cat = button.dataset.cat;
+  document.querySelectorAll('#glossaryCats .pill').forEach(function (pill) {
+    pill.setAttribute('aria-pressed', String(pill === button));
+  });
+  renderGlossary();
+}
+
+function handleGlossarySearch() {
+  glossaryState.query = normalizeGlossaryText(document.getElementById('glossarySearch').value);
+  renderGlossary();
+}
+
+function clearGlossarySearch() {
+  const input = document.getElementById('glossarySearch');
+  input.value = '';
+  glossaryState.query = '';
+  renderGlossary();
+  input.focus();
+}
+
+function handleGlossaryKey(event) {
+  if (event.key === 'Escape' && event.target.value !== '') {
+    event.preventDefault();
+    clearGlossarySearch();
+  }
+}
+
+// 결과가 없을 때: 검색어와 분류를 모두 처음 상태로 돌립니다.
+function resetGlossary() {
+  glossaryState.cat = GLOSSARY_ALL;
+  renderGlossaryCats();
+  clearGlossarySearch();
+}
+
+function initGlossary() {
+  if (typeof GLOSSARY === 'undefined') return;          // 자료 파일을 못 읽으면 섹션을 비워 둠
+  renderGlossaryCats();
+  renderGlossary();
+  document.getElementById('glossaryCats').addEventListener('click', handleGlossaryCat);
+  document.getElementById('glossarySearch').addEventListener('input', handleGlossarySearch);
+  document.getElementById('glossarySearch').addEventListener('keydown', handleGlossaryKey);
+  document.getElementById('glossarySearchClear').addEventListener('click', clearGlossarySearch);
+  document.getElementById('glossaryReset').addEventListener('click', resetGlossary);
+}
+
 // 페이지가 준비되면 이벤트를 연결하고 마지막 입력을 복원합니다.
 function init() {
   document.getElementById('calcForm').addEventListener('submit', handleSubmit);
@@ -1854,6 +1976,7 @@ function init() {
   renderHabits(false);
   initGuMap();
   initHistory();
+  initGlossary();
   const chartCanvas = document.getElementById('chartCanvas');
   chartCanvas.addEventListener('pointermove', handleChartPointer);
   chartCanvas.addEventListener('pointerleave', hideChartPointer);
