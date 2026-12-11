@@ -542,6 +542,17 @@ input::placeholder { color: #66755e; }
 .term-card__rel { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; color: var(--green); text-decoration: none; }
 .term-card__rel:hover { text-decoration: underline; text-underline-offset: 4px; }
 .glossary-empty { display: grid; justify-items: center; gap: 16px; padding: 48px 24px; border-radius: var(--radius-card); background: var(--pale); text-align: center; }
+.pager { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 40px; }
+.pager button {
+  display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0 12px;
+  border: 0; border-radius: 999px; background: var(--pale); color: var(--forest);
+  font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: background-color .18s ease, color .18s ease;
+}
+.pager button:hover:not(:disabled, [aria-current="page"]) { background: var(--mint-soft); }
+.pager button[aria-current="page"] { background: var(--forest); color: var(--white); cursor: default; }
+.pager button:disabled { opacity: .4; cursor: not-allowed; }
+.pager svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .glossary-note { margin-top: 32px; font-size: 15px; line-height: 1.6; color: var(--muted); }
 
 /* ===== 12. 꼬리말 ===== */
@@ -642,6 +653,8 @@ input::placeholder { color: #66755e; }
   .term-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .term-card { padding: 24px 20px; }
   .term-card__term { font-size: 23px; }
+  .pager { gap: 4px; margin-top: 32px; }
+  .pager button { min-width: 40px; padding: 0 8px; }                     /* 375px 화면에서도 ‹ 1~5 › 가 한 줄에 들어가게 */
 }
 
 /* 움직임 줄이기 설정이면 전환 효과를 모두 끔 */

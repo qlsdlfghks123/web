@@ -1835,8 +1835,10 @@ function renderHeroExample() {
 
 // ===== 9. 부동산 용어 사전 =====
 // 용어 목록은 data/glossary.js(GLOSSARY, GLOSSARY_CATS)에 있습니다. 분류 하나와 검색어를 함께 적용해 카드를 다시 그립니다.
+// 결과가 많으면 한 쪽에 GLOSSARY_PAGE_SIZE개씩 나눠 1, 2, 3… 쪽 번호로 넘깁니다. 분류나 검색어가 바뀌면 1쪽으로 돌아갑니다.
 const GLOSSARY_ALL = '전체';
-const glossaryState = { cat: GLOSSARY_ALL, query: '' };
+const GLOSSARY_PAGE_SIZE = 12;                           // 3열 × 4줄 (2열이면 6줄)
+const glossaryState = { cat: GLOSSARY_ALL, query: '', page: 1 };
 
 // 검색 비교용: 대소문자, 띄어쓰기, 가운뎃점 차이를 없앱니다.
 function normalizeGlossaryText(text) {
@@ -1890,27 +1892,82 @@ function renderGlossaryCats() {
   });
 }
 
-function getGlossaryStatus(count) {
+function getGlossaryStatus(count, start, end) {
   const scope = glossaryState.cat === GLOSSARY_ALL ? '' : glossaryState.cat + ' ';
+  let text = scope + '용어 ' + count + '개';
   if (glossaryState.query) {
     const raw = document.getElementById('glossarySearch').value.trim();
-    return scope + '\'' + raw + '\' 검색 결과 ' + count + '개';
+    text = scope + '\'' + raw + '\' 검색 결과 ' + count + '개';
   }
-  return scope + '용어 ' + count + '개';
+  if (count > GLOSSARY_PAGE_SIZE) text += ' · ' + start + '–' + end + '번째';   // 여러 쪽일 때만 범위 표시
+  return text;
+}
+
+function createPagerButton(className, page, label) {
+  const button = createGlossaryEl('button', className);
+  button.type = 'button';
+  button.dataset.page = String(page);
+  button.setAttribute('aria-label', label);
+  return button;
+}
+
+function createPagerArrow(kind, page, disabled) {
+  const button = createPagerButton('pager__arrow', page, kind === 'prev' ? '이전 쪽' : '다음 쪽');
+  button.dataset.kind = kind;
+  button.disabled = disabled;
+  const path = kind === 'prev' ? 'M12.5 5 7.5 10l5 5' : 'M7.5 5l5 5-5 5';
+  button.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + path + '"/></svg>';
+  return button;
+}
+
+// 쪽 번호: ‹ 1 2 3 … › 한 쪽뿐이면 숨김
+function renderGlossaryPager(pageCount) {
+  const pager = document.getElementById('glossaryPager');
+  pager.hidden = pageCount <= 1;
+  if (pager.hidden) { pager.replaceChildren(); return; }
+  const current = glossaryState.page;
+  const buttons = [createPagerArrow('prev', current - 1, current === 1)];
+  for (let page = 1; page <= pageCount; page += 1) {
+    const button = createPagerButton('pager__num', page, page + '쪽');
+    button.textContent = String(page);
+    if (page === current) button.setAttribute('aria-current', 'page');
+    buttons.push(button);
+  }
+  buttons.push(createPagerArrow('next', current + 1, current === pageCount));
+  pager.replaceChildren(...buttons);
 }
 
 function renderGlossary() {
   const items = GLOSSARY.filter(matchesGlossary);
-  document.getElementById('glossaryList').replaceChildren(...items.map(createTermCard));
-  document.getElementById('glossaryStatus').textContent = getGlossaryStatus(items.length);
+  const pageCount = Math.max(1, Math.ceil(items.length / GLOSSARY_PAGE_SIZE));
+  glossaryState.page = Math.min(Math.max(glossaryState.page, 1), pageCount);
+  const start = (glossaryState.page - 1) * GLOSSARY_PAGE_SIZE;
+  const pageItems = items.slice(start, start + GLOSSARY_PAGE_SIZE);
+  document.getElementById('glossaryList').replaceChildren(...pageItems.map(createTermCard));
+  document.getElementById('glossaryStatus').textContent = getGlossaryStatus(items.length, start + 1, start + pageItems.length);
   document.getElementById('glossaryEmpty').hidden = items.length > 0;
   document.getElementById('glossarySearchClear').hidden = glossaryState.query === '';
+  renderGlossaryPager(pageCount);
+}
+
+// 쪽을 넘기면 목록 맨 위로 올려 첫 카드부터 읽게 하고, 키보드 포커스는 쪽 번호에 남깁니다.
+function handleGlossaryPage(event) {
+  const button = event.target.closest('button[data-page]');
+  if (!button || button.disabled || button.getAttribute('aria-current') === 'page') return;
+  const kind = button.dataset.kind;
+  glossaryState.page = Number(button.dataset.page);
+  renderGlossary();
+  document.getElementById('glossaryStatus').scrollIntoView({ block: 'start' });
+  const pager = document.getElementById('glossaryPager');
+  const same = kind ? pager.querySelector('[data-kind="' + kind + '"]:not(:disabled)') : null;
+  (same || pager.querySelector('[aria-current="page"]')).focus({ preventScroll: true });
 }
 
 function handleGlossaryCat(event) {
   const button = event.target.closest('button[data-cat]');
   if (!button) return;
   glossaryState.cat = button.dataset.cat;
+  glossaryState.page = 1;
   document.querySelectorAll('#glossaryCats .pill').forEach(function (pill) {
     pill.setAttribute('aria-pressed', String(pill === button));
   });
@@ -1919,6 +1976,7 @@ function handleGlossaryCat(event) {
 
 function handleGlossarySearch() {
   glossaryState.query = normalizeGlossaryText(document.getElementById('glossarySearch').value);
+  glossaryState.page = 1;
   renderGlossary();
 }
 
@@ -1926,6 +1984,7 @@ function clearGlossarySearch() {
   const input = document.getElementById('glossarySearch');
   input.value = '';
   glossaryState.query = '';
+  glossaryState.page = 1;
   renderGlossary();
   input.focus();
 }
@@ -1953,6 +2012,7 @@ function initGlossary() {
   document.getElementById('glossarySearch').addEventListener('keydown', handleGlossaryKey);
   document.getElementById('glossarySearchClear').addEventListener('click', clearGlossarySearch);
   document.getElementById('glossaryReset').addEventListener('click', resetGlossary);
+  document.getElementById('glossaryPager').addEventListener('click', handleGlossaryPage);
 }
 
 // 페이지가 준비되면 이벤트를 연결하고 마지막 입력을 복원합니다.
